@@ -546,7 +546,6 @@ $("#recoBtn").onclick=async()=>{
 /* ---------- export ---------- */
 
 /* ---------- sauvegarde Google (Apps Script) ---------- */
-const gLink=(()=>{const m=location.hash.match(/^#g=([^&]+)&t=([^&]+)/);if(!m)return false;try{localStorage.setItem("gUrl",decodeURIComponent(m[1]));localStorage.setItem("gTok",decodeURIComponent(m[2]));localStorage.removeItem("gAt")}catch(_){}history.replaceState(null,"",location.pathname);setTimeout(()=>toast("Sauvegarde Google branchée ✓"),1500);return true})();
 const G={get url(){try{return localStorage.getItem("gUrl")||""}catch(_){return""}},get tok(){try{let t=localStorage.getItem("gTok");if(!t){t=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);localStorage.setItem("gTok",t)}return t}catch(_){return""}},get at(){try{return localStorage.getItem("gAt")||""}catch(_){return""}},set at(v){try{localStorage.setItem("gAt",v)}catch(_){}}};
 const gScript=t=>`const TOKEN = "${t}";
 const DOSSIER = "Ma Bibliothèque";
