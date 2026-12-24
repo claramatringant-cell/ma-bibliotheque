@@ -282,17 +282,18 @@ window.claude=(()=>{
   let quiet=false;const notify=()=>queueMicrotask(()=>{subs.forEach(f=>f());if(!quiet)dispatchEvent(new Event("biblio-change"))});
   const snap=p=>({id:p.split("/").pop(),exists:p in mem,data:()=>mem[p],metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(o,d)=>{const r={...o};for(const k in d){const v=d[k];if(v&&v.__delete__)delete r[k];else if(v&&typeof v==="object"&&!Array.isArray(v)&&r[k]&&typeof r[k]==="object"&&!Array.isArray(r[k]))r[k]=merge(r[k],v);else r[k]=v}return r};
+  const track=p=>{try{const o=JSON.parse(localStorage.getItem("gPend")||"{}");o[p]=1;localStorage.setItem("gPend",JSON.stringify(o))}catch(_){}};
   const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const doc=p=>({id:p.split("/").pop(),path:p,
     get:async()=>{await ready;return snap(p)},
-    set:async d=>{await ready;mem[p]=JSON.parse(JSON.stringify(d));await write("docs",[[p,mem[p]]]);notify()},
-    update:async d=>{await ready;if(!(p in mem))throw{code:"invalid_argument"};mem[p]=merge(mem[p],d);await write("docs",[[p,mem[p]]]);notify()},
-    delete:async()=>{await ready;delete mem[p];await write("docs",[],[p]);notify()},
+    set:async d=>{await ready;mem[p]=JSON.parse(JSON.stringify(d));track(p);await write("docs",[[p,mem[p]]]);notify()},
+    update:async d=>{await ready;if(!(p in mem))throw{code:"invalid_argument"};mem[p]=merge(mem[p],d);track(p);await write("docs",[[p,mem[p]]]);notify()},
+    delete:async()=>{await ready;delete mem[p];track(p);await write("docs",[],[p]);notify()},
     onSnapshot:(next)=>{const f=()=>next(snap(p));subs.add(f);ready.then(f);return()=>subs.delete(f)},
     collection:c=>coll(p+"/"+c)});
   const coll=c=>({path:c,doc:id=>doc(c+"/"+(id||rid())),add:async d=>{const r=doc(c+"/"+rid());await r.set(d);return r},
     onSnapshot:(next)=>{const f=()=>{const docs=Object.keys(mem).filter(k=>k.startsWith(c+"/")&&k.split("/").length===c.split("/").length+1).map(snap);next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false}})};subs.add(f);ready.then(f);return()=>subs.delete(f)}});
-  const db={doc,collection:coll,
+  const db={doc,collection:coll,peek:async p=>{await ready;return mem[p]},
     replaceAll:async(data,silent)=>{await ready;quiet=!!silent;setTimeout(()=>quiet=false,50);mem={};for(const b of data.livres||[]){const{id,...r}=b;if(id)mem["books/"+id]=r}for(const s of data.series||[]){const{id,...r}=s;if(id)mem["series/"+id]=r}mem["meta/settings"]=data.reglages||{};await write("docs",Object.entries(mem),[],true);notify()}};
   const assets={upload:async blob=>{const id="c"+rid();await write("blobs",[[id,blob]]);LOCALCOV[id]=URL.createObjectURL(blob);return{id,url:LOCALCOV[id]}}};
   const downloads={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
@@ -546,8 +547,8 @@ $("#recoBtn").onclick=async()=>{
 /* ---------- export ---------- */
 
 /* ---------- sauvegarde Google (Apps Script) ---------- */
-const gLink=(()=>{const m=location.hash.match(/^#g=([^&]+)&t=([^&]+)/);if(!m)return false;try{localStorage.setItem("gUrl",decodeURIComponent(m[1]));localStorage.setItem("gTok",decodeURIComponent(m[2]));localStorage.removeItem("gAt")}catch(_){}if(!/iPhone|iPad/.test(navigator.userAgent)||navigator.standalone)history.replaceState(null,"",location.pathname);setTimeout(()=>toast("Sauvegarde Google branchée ✓"),1500);return true})();
-const G={get url(){try{return localStorage.getItem("gUrl")||""}catch(_){return""}},get tok(){try{let t=localStorage.getItem("gTok");if(!t){t=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);localStorage.setItem("gTok",t)}return t}catch(_){return""}},get at(){try{return localStorage.getItem("gAt")||""}catch(_){return""}},set at(v){try{localStorage.setItem("gAt",v)}catch(_){}}};
+const gLink=(()=>{const m=location.hash.match(/^#g=([^&]+)&t=([^&]+)/);if(!m)return false;try{const nu=decodeURIComponent(m[1]),nt=decodeURIComponent(m[2]);if(localStorage.getItem("gUrl")!==nu||localStorage.getItem("gTok")!==nt){localStorage.setItem("gUrl",nu);localStorage.setItem("gTok",nt);localStorage.removeItem("gAt")}else return false}catch(_){}if(!/iPhone|iPad/.test(navigator.userAgent)||navigator.standalone)history.replaceState(null,"",location.pathname);setTimeout(()=>toast("Sauvegarde Google branchée ✓"),1500);return true})();
+const G={get url(){try{return localStorage.getItem("gUrl")||""}catch(_){return""}},get tok(){try{let t=localStorage.getItem("gTok");if(!t){t=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);localStorage.setItem("gTok",t)}return t}catch(_){return""}},get at(){try{return localStorage.getItem("gAt")||""}catch(_){return""}},set at(v){try{localStorage.setItem("gAt",v)}catch(_){}},get dirty(){try{return localStorage.getItem("gDirty")==="1"}catch(_){return false}},set dirty(v){try{v?localStorage.setItem("gDirty","1"):localStorage.removeItem("gDirty")}catch(_){}}};
 const gScript=t=>`const TOKEN = "${t}";
 const DOSSIER = "Ma Bibliothèque";
 function dossier_() {
@@ -576,17 +577,22 @@ function doPost(e) {
 }`;
 function snapshot(){return{savedAt:new Date().toISOString(),livres:books(),series:Object.entries(S).map(([id,s])=>({id,...s})),reglages:META}}
 function gStatus(t){$("#syncTxt").textContent=t}
-let gTimer=null,gBusy=false;
-async function gPush(){if(!G.url)return;if(gBusy){clearTimeout(gTimer);gTimer=setTimeout(gPush,3000);return}gBusy=true;gStatus("Sauvegarde Google…");const data=snapshot();
-  try{const r=await fetch(G.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({t:G.tok,data})}).then(r=>r.json());if(!r.ok)throw r;G.at=data.savedAt;gStatus("Sauvegardé sur Google ✓ "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}))}
+let gTimer=null,gBusy=false,gGen=0;
+async function gPush(){if(!G.url)return;if(gBusy){clearTimeout(gTimer);gTimer=setTimeout(gPush,3000);return}gBusy=true;gStatus("Sauvegarde Google…");const gen=gGen;const data=snapshot();
+  try{const r=await fetch(G.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({t:G.tok,data})}).then(r=>r.json());if(!r.ok)throw r;G.at=data.savedAt;if(gen===gGen){G.dirty=false;try{localStorage.removeItem("gPend")}catch(_){}}gStatus("Sauvegardé sur Google ✓ "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}))}
   catch(e){gStatus(e&&e.erreur==="code"?"Google : code incorrect":"Google injoignable, réessai plus tard");clearTimeout(gTimer);gTimer=setTimeout(gPush,60000)}gBusy=false}
-addEventListener("biblio-change",()=>{if(!G.url)return;clearTimeout(gTimer);gTimer=setTimeout(gPush,4000)});
-async function gPull(manual){if(!G.url)return;gStatus("Lecture de Google…");
+addEventListener("biblio-change",e=>{if(!G.url||(e.detail&&e.detail.remote))return;gGen++;G.dirty=true;clearTimeout(gTimer);gTimer=setTimeout(gPush,1500)});
+async function gMerge(d){let pend={};try{pend=JSON.parse(localStorage.getItem("gPend")||"{}")}catch(_){}
+  const L=new Map((d.livres||[]).map(b=>[b.id,b])),Sx=new Map((d.series||[]).map(x=>[x.id,x]));let reg=d.reglages||{};
+  for(const p of Object.keys(pend)){const v=await db.peek(p),[c,id]=p.split("/");
+    if(c==="books"){v?L.set(id,{id,...v}):L.delete(id)}else if(c==="series"){v?Sx.set(id,{id,...v}):Sx.delete(id)}else if(p==="meta/settings"&&v)reg=v}
+  await db.replaceAll({livres:[...L.values()],series:[...Sx.values()],reglages:reg},true)}
+async function gPull(manual){if(!G.url||gBusy)return;gStatus("Lecture de Google…");
   try{const d=await fetch(G.url+(G.url.includes("?")?"&":"?")+"t="+encodeURIComponent(G.tok)).then(r=>r.json());if(d.erreur)throw d;
-    if(Array.isArray(d.livres)&&d.savedAt&&(manual||!G.at||d.savedAt>G.at)){await db.replaceAll(d,true);G.at=d.savedAt;gStatus("À jour avec Google ✓");if(manual)toast(`Bibliothèque récupérée de Google : ${d.livres.length} livres ✓`)}
+    if(G.dirty&&!manual){clearTimeout(gTimer);if(Array.isArray(d.livres)&&d.savedAt&&(!G.at||d.savedAt>G.at))await gMerge(d);return gPush()}if(Array.isArray(d.livres)&&d.savedAt&&(manual||!G.at||d.savedAt>G.at)){await db.replaceAll(d,true);G.at=d.savedAt;gStatus("À jour avec Google ✓");if(manual)toast(`Bibliothèque récupérée de Google : ${d.livres.length} livres ✓`)}
     else if(!Array.isArray(d.livres)){gPush()}else gStatus("À jour avec Google ✓")}
   catch(e){gStatus(e&&e.erreur==="code"?"Google : code incorrect":"Google injoignable")}}
-addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")gPull()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")gPull();else if(G.dirty){clearTimeout(gTimer);gPush()}});addEventListener("pagehide",()=>{if(G.dirty){clearTimeout(gTimer);gPush()}});setInterval(()=>{if(document.visibilityState==="visible"&&!G.dirty)gPull()},60000);
 function gSetup(){modal(`<h3>Sauvegarde Google</h3><p class="muted" style="margin:0">Ta bibliothèque s'enregistre toute seule dans ton Google Drive (dossier « Ma Bibliothèque », avec une copie par jour) et tes appareils se mettent à jour entre eux.</p>
   <div class="f"><label>1. Copie ce code (il contient ton code secret)</label><textarea id="gCode" readonly style="min-height:110px;font:12px/1.4 monospace">${esc(gScript(G.tok))}</textarea><button class="btn sm" id="gCopy" type="button">Copier le code</button></div>
   <div class="f"><label for="gUrl">2. Colle ici l'URL de l'application web Google (elle se termine par /exec)</label><input id="gUrl" value="${esc(G.url)}" placeholder="https://script.google.com/macros/s/…/exec"></div>
