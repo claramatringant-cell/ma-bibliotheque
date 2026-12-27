@@ -202,7 +202,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .aut .bar,.aut .tags{grid-column:1/-1}
 .aut .list{padding:0 12px 12px}
 </style>
-  <div class="top"><h2>Mes autrices et auteurs</h2><label class="search">🔎<input id="qAut" placeholder="Autrice ou auteur" aria-label="Rechercher une autrice ou un auteur"></label><div class="seg" id="autSort"><button data-m="own" aria-pressed="true">Plus de livres</button><button data-m="read" aria-pressed="false">Plus lus</button><button data-m="az" aria-pressed="false">A-Z</button></div></div>
+  <div class="top"><h2>Mes autrices et auteurs</h2><label class="search">🔎<input id="qAut" placeholder="Autrice ou auteur" aria-label="Rechercher une autrice ou un auteur"></label><div class="seg" id="autSort"><button data-m="todo" aria-pressed="true">Plus à lire</button><button data-m="done" aria-pressed="false">Tout lu ✓</button><button data-m="read" aria-pressed="false">Plus lus</button><button data-m="az" aria-pressed="false">A-Z</button></div></div>
   <div class="kpis" id="autKpis" style="margin:0 0 16px"></div>
   <div id="autOut"></div>
 </section>
@@ -334,7 +334,7 @@ const VIEWS=[["accueil","Accueil","⌂"],["tbr","Pile à lire","📚"],["lus","L
 const PAL=["#5a0f27","#8c2546","#5c3a21","#7a4b2c","#a3405e","#6d2b3d","#8a6a4f","#4a1d2a","#b0607e","#3f2a1d"];
 let db=null,assets=null,downloads=null,sample=null;
 let B={},S={},META={goals:{}},loaded={b:false,s:false};
-const st={tbrMode:"shelf",wishMode:"shelf",tbrGenre:"",year:new Date().getFullYear(),statYear:new Date().getFullYear(),avis:"all",mood:"",autSort:"own",autOpen:""};
+const st={tbrMode:"shelf",wishMode:"shelf",tbrGenre:"",year:new Date().getFullYear(),statYear:new Date().getFullYear(),avis:"all",mood:"",autSort:"todo",autOpen:""};
 let COV={};
 COV=Object.assign({},window.COVERDATA||{},window.COVEREXTRA||{});
 
@@ -418,15 +418,16 @@ function renderWish(){
 function autList(){
   const m={};
   books().forEach(b=>{const k=norm(b.author);if(!k)return;const a=m[k]=m[k]||{k,name:b.author,own:[],wish:[]};(b.list==="wish"?a.wish:a.own).push(b)});
-  return Object.values(m).filter(a=>a.own.length).map(a=>({...a,read:a.own.filter(b=>b.list==="read").length}));
+  return Object.values(m).filter(a=>a.own.length).map(a=>({...a,read:a.own.filter(b=>b.list==="read").length,todo:a.own.filter(b=>b.list==="tbr"||b.list==="reading").length}));
 }
 function renderAut(){
   const q=norm($("#qAut").value),all=autList(),az=(a,b)=>a.name.localeCompare(b.name,"fr");
-  const l=all.filter(a=>a.k.includes(q)).sort(st.autSort==="az"?az:st.autSort==="read"?(a,b)=>b.read-a.read||b.own.length-a.own.length||az(a,b):(a,b)=>b.own.length-a.own.length||b.read-a.read||az(a,b));
-  const own=all.reduce((n,a)=>n+a.own.length,0),read=all.reduce((n,a)=>n+a.read,0);
-  $("#autKpis").innerHTML=[[all.length,"autrices et auteurs"],[own,"livres que j'ai"],[read,"livres lus"]].map(([v,t])=>`<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join("");
+  const byRead=(a,b)=>b.read-a.read||az(a,b),done=a=>a.read&&!a.todo;
+  const l=all.filter(a=>a.k.includes(q)&&(st.autSort==="todo"?a.todo:st.autSort==="done"?done(a):true)).sort(st.autSort==="az"?az:st.autSort==="todo"?(a,b)=>b.todo-a.todo||az(a,b):byRead);
+  const todo=all.reduce((n,a)=>n+a.todo,0),read=all.reduce((n,a)=>n+a.read,0);
+  $("#autKpis").innerHTML=[[all.length,"autrices et auteurs"],[todo,"livres à lire"],[read,"livres lus"],[all.filter(done).length,"autrices et auteurs dont j'ai tout lu"]].map(([v,t])=>`<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join("");
   const o={reading:0,read:1,tbr:2,dnf:3,wish:4};
-  $("#autOut").innerHTML=l.map(a=>{const n=a.own.length,on=st.autOpen===a.k;return`<div class="aut"><button data-aut="${a.k}" aria-expanded="${on}"><span class="nm">${esc(a.name)}</span><span class="ct"><b>${a.read}</b> lu${a.read>1?"s":""} sur <b>${n}</b></span><span class="bar"><i style="width:${Math.round(a.read/n*100)}%"></i></span>${a.wish.length?`<span class="tags"><span class="tag">♡ ${a.wish.length} dans ma wishlist</span></span>`:""}</button>${on?`<div class="list">${[...a.own,...a.wish].sort((x,y)=>o[x.list]-o[y.list]||x.title.localeCompare(y.title,"fr",{numeric:true})).map(b=>`<div class="row" data-open="${b.id}">${cover(b,40)}<div><div class="t">${esc(b.title)}</div><div class="s">${b.series?esc(b.series)+(b.part?" T"+esc(b.part):""):""}</div></div><span class="tag${b.list==="read"?" a":""}">${LISTS[b.list]||""}</span></div>`).join("")}</div>`:""}</div>`}).join("")||`<div class="card empty">${loaded.b?"Personne ne correspond.":"Chargement…"}</div>`;
+  $("#autOut").innerHTML=l.map(a=>{const n=a.own.length,on=st.autOpen===a.k;return`<div class="aut"><button data-aut="${a.k}" aria-expanded="${on}"><span class="nm">${esc(a.name)}</span><span class="ct">${st.autSort==="todo"?`<b>${a.todo}</b> à lire`:`<b>${a.read}</b> lu${a.read>1?"s":""} sur <b>${n}</b>`}</span><span class="bar"><i style="width:${Math.round(a.read/n*100)}%"></i></span><span class="tags">${st.autSort==="todo"?`<span class="tag">${a.read} lu${a.read>1?"s":""} sur ${n}</span>`:a.todo?`<span class="tag">${a.todo} à lire</span>`:done(a)?`<span class="tag a">Tout lu ✓</span>`:""}${a.wish.length?`<span class="tag">♡ ${a.wish.length} dans ma wishlist</span>`:""}</span></button>${on?`<div class="list">${[...a.own,...a.wish].sort((x,y)=>o[x.list]-o[y.list]||x.title.localeCompare(y.title,"fr",{numeric:true})).map(b=>`<div class="row" data-open="${b.id}">${cover(b,40)}<div><div class="t">${esc(b.title)}</div><div class="s">${b.series?esc(b.series)+(b.part?" T"+esc(b.part):""):""}</div></div><span class="tag${b.list==="read"?" a":""}">${LISTS[b.list]||""}</span></div>`).join("")}</div>`:""}</div>`}).join("")||`<div class="card empty">${loaded.b?"Personne ne correspond.":"Chargement…"}</div>`;
 }
 $("#qAut").addEventListener("input",renderAut);
 $("#autSort").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;st.autSort=b.dataset.m;$("#autSort").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderAut()});
