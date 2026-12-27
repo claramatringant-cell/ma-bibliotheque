@@ -59,7 +59,7 @@ button{cursor:pointer}
 .mtop h1{font-size:20px;margin-right:auto}
 .mtop .btn{min-height:36px;padding:6px 12px}
 .main{padding:18px 14px 100px}
-.tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--bord);padding:6px 4px calc(env(safe-area-inset-bottom) + 6px);border-top:2px solid #b9bac2}
+.tabbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--bord);padding:6px 4px calc(env(safe-area-inset-bottom) + 6px);border-top:2px solid #b9bac2}
 .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;color:#e8cdd3;text-decoration:none;font-size:11px;padding:4px;min-height:44px;justify-content:center}
 .tabbar a[aria-current]{color:#fff}
 .tabbar a[aria-current] b{background:var(--silver);color:var(--bord)}
@@ -192,6 +192,21 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
   <div id="serOut"></div>
 </section>
 
+<section class="view" id="v-autrices">
+<style>
+.aut{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.aut>button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:14px 16px;background:none;border:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.aut .nm{font-weight:700;font-size:16px}
+.aut .ct{font-size:14px;white-space:nowrap}
+.aut .ct b{color:var(--acc);font-size:18px}
+.aut .bar,.aut .tags{grid-column:1/-1}
+.aut .list{padding:0 12px 12px}
+</style>
+  <div class="top"><h2>Mes autrices et auteurs</h2><label class="search">🔎<input id="qAut" placeholder="Autrice ou auteur" aria-label="Rechercher une autrice ou un auteur"></label><div class="seg" id="autSort"><button data-m="own" aria-pressed="true">Plus de livres</button><button data-m="read" aria-pressed="false">Plus lus</button><button data-m="az" aria-pressed="false">A-Z</button></div></div>
+  <div class="kpis" id="autKpis" style="margin:0 0 16px"></div>
+  <div id="autOut"></div>
+</section>
+
 <section class="view" id="v-stats">
 <style>
 .hbars{display:grid;gap:8px}
@@ -315,11 +330,11 @@ const LISTS={tbr:"Pile à lire",reading:"En cours",read:"Lu",dnf:"Abandonné",wi
 const EDITIONS=["","Poche","Broché","Broché jaspage","Relié","Broché (anglais)","Relié (anglais)","Édition spéciale anglaise","Ebook offert"];
 const FORMATS={papier:"Papier",ebook:"Ebook",audio:"Audio"};
 const TSTATES=["","📚 Possédé","📖 En cours","✅ Lu","🔖 Emprunté"];
-const VIEWS=[["accueil","Accueil","⌂"],["tbr","Pile à lire","📚"],["lus","Lus","✓"],["wishlist","Wishlist","♡"],["series","Séries","▤"],["stats","Stats","▥"],["avis","Avis","✎"]];
+const VIEWS=[["accueil","Accueil","⌂"],["tbr","Pile à lire","📚"],["lus","Lus","✓"],["wishlist","Wishlist","♡"],["series","Séries","▤"],["autrices","Autrices","❦"],["stats","Stats","▥"],["avis","Avis","✎"]];
 const PAL=["#5a0f27","#8c2546","#5c3a21","#7a4b2c","#a3405e","#6d2b3d","#8a6a4f","#4a1d2a","#b0607e","#3f2a1d"];
 let db=null,assets=null,downloads=null,sample=null;
 let B={},S={},META={goals:{}},loaded={b:false,s:false};
-const st={tbrMode:"shelf",wishMode:"shelf",tbrGenre:"",year:new Date().getFullYear(),statYear:new Date().getFullYear(),avis:"all",mood:""};
+const st={tbrMode:"shelf",wishMode:"shelf",tbrGenre:"",year:new Date().getFullYear(),statYear:new Date().getFullYear(),avis:"all",mood:"",autSort:"own",autOpen:""};
 let COV={};
 COV=Object.assign({},window.COVERDATA||{},window.COVEREXTRA||{});
 
@@ -334,15 +349,15 @@ const yearOf=b=>(b.end||b.start||"").slice(0,4);
 
 /* ---------- navigation ---------- */
 $("#nav").innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}" data-v="${k}"><span class="ic">${i}</span>${l}<span class="n" id="n-${k}"></span></a>`).join("");
-$("#tabbar").innerHTML=[["accueil","Accueil","⌂"],["tbr","TBR","📚"],["lus","Lus","✓"],["series","Séries","▤"],["plus","Plus","…"]].map(([k,l,i])=>`<a href="#${k}" data-v="${k}"><b>${i}</b>${l}</a>`).join("");
-function route(){let v=(location.hash||"#accueil").slice(1);if(v==="plus"){openMore();v=cur||"accueil";history.replaceState(null,"","#"+v)}if(!VIEWS.some(x=>x[0]===v))v="accueil";cur=v;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));document.querySelectorAll("[data-v]").forEach(a=>a.dataset.v===v||(a.dataset.v==="plus"&&["wishlist","stats","avis"].includes(v))?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));scrollTo(0,0)}
+$("#tabbar").innerHTML=[["accueil","Accueil","⌂"],["tbr","TBR","📚"],["lus","Lus","✓"],["wishlist","Wishlist","♡"],["series","Séries","▤"],["plus","Plus","…"]].map(([k,l,i])=>`<a href="#${k}" data-v="${k}"><b>${i}</b>${l}</a>`).join("");
+function route(){let v=(location.hash||"#accueil").slice(1);if(v==="plus"){openMore();v=cur||"accueil";history.replaceState(null,"","#"+v)}if(!VIEWS.some(x=>x[0]===v))v="accueil";cur=v;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));document.querySelectorAll("[data-v]").forEach(a=>a.dataset.v===v||(a.dataset.v==="plus"&&["autrices","stats","avis"].includes(v))?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));scrollTo(0,0)}
 let cur="accueil";addEventListener("hashchange",route);
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)location.hash=g.dataset.go});
-function openMore(){modal(`<h3>Plus</h3>${[["wishlist","♡ Wishlist"],["stats","▥ Mes stats"],["avis","✎ Mes avis"]].map(([k,l])=>`<a class="btn ghost" style="text-decoration:none;text-align:center;padding-top:11px" href="#${k}" data-close>${l}</a>`).join("")}<button class="btn ghost" id="exportBtn2">Exporter mes données</button><button class="btn ghost" id="importBtn2">Importer une sauvegarde</button><button class="btn ghost" id="gBtn2">Sauvegarde Google</button><button class="btn" data-close>Fermer</button>`);$("#exportBtn2").onclick=exportData;$("#importBtn2").onclick=()=>{closeModal();askImport()};$("#gBtn2").onclick=()=>{closeModal();gSetup()}}
+function openMore(){modal(`<h3>Plus</h3>${[["autrices","❦ Mes autrices et auteurs"],["stats","▥ Mes stats"],["avis","✎ Mes avis"]].map(([k,l])=>`<a class="btn ghost" style="text-decoration:none;text-align:center;padding-top:11px" href="#${k}" data-close>${l}</a>`).join("")}<button class="btn ghost" id="exportBtn2">Exporter mes données</button><button class="btn ghost" id="importBtn2">Importer une sauvegarde</button><button class="btn ghost" id="gBtn2">Sauvegarde Google</button><button class="btn" data-close>Fermer</button>`);$("#exportBtn2").onclick=exportData;$("#importBtn2").onclick=()=>{closeModal();askImport()};$("#gBtn2").onclick=()=>{closeModal();gSetup()}}
 
 /* ---------- rendering ---------- */
-function render(){renderCounts();renderHome();renderTbr();renderLus();renderWish();renderSeries();renderStats();renderAvis();if($("#dlg").classList.contains("on")&&openId&&!B[openId])closeDlg()}
-function renderCounts(){const c={tbr:byList("tbr").length,lus:byList("read").length,wishlist:byList("wish").length,series:Object.keys(S).length};for(const k in c){const e=$("#n-"+k);if(e)e.textContent=c[k]||""}}
+function render(){renderCounts();renderHome();renderTbr();renderLus();renderWish();renderSeries();renderAut();renderStats();renderAvis();if($("#dlg").classList.contains("on")&&openId&&!B[openId])closeDlg()}
+function renderCounts(){const c={tbr:byList("tbr").length,lus:byList("read").length,wishlist:byList("wish").length,series:Object.keys(S).length,autrices:autList().length};for(const k in c){const e=$("#n-"+k);if(e)e.textContent=c[k]||""}}
 function goal(y){return +(META.goals&&META.goals[y])||0}
 function renderHome(){
   const y=new Date().getFullYear(),readY=byList("read").filter(b=>yearOf(b)==y).length,g=goal(y);
@@ -400,6 +415,22 @@ function renderWish(){
   const rows=items=>`<div class="list">`+items.map(b=>`<div class="row" data-open="${b.id}">${cover(b,44)}<div><div class="t">${esc(b.title)}</div><div class="s">${esc(b.author||"")}${b.release?" · sort le "+fdate(b.release):""}${b.audioDate?" · audio le "+fdate(b.audioDate):""}</div><div class="tags">${b.price?`<span class="tag">${b.priceEst?"≈ ":""}${esc(euro(b.price))}</span>`:""}${b.edition?`<span class="tag s">${esc(b.edition)}</span>`:""}${b.priority?`<span class="tag a">${esc(b.priority)}</span>`:""}</div></div><button class="btn sm" data-bought="${b.id}">Acheté ✓</button></div>`).join("")+`</div>`;
   $("#wishOut").innerHTML=!l.length?`<div class="card empty">${loaded.b?"Ta wishlist est vide.":"Chargement…"}</div>`:wg.map(g=>`<h3 class="sec">${g.t} <small>${g.items.length} livre${g.items.length>1?"s":""}</small></h3>`+(st.wishMode==="shelf"?shelf(g.items):rows(g.items))).join("");
 }
+function autList(){
+  const m={};
+  books().forEach(b=>{const k=norm(b.author);if(!k)return;const a=m[k]=m[k]||{k,name:b.author,own:[],wish:[]};(b.list==="wish"?a.wish:a.own).push(b)});
+  return Object.values(m).filter(a=>a.own.length).map(a=>({...a,read:a.own.filter(b=>b.list==="read").length}));
+}
+function renderAut(){
+  const q=norm($("#qAut").value),all=autList(),az=(a,b)=>a.name.localeCompare(b.name,"fr");
+  const l=all.filter(a=>a.k.includes(q)).sort(st.autSort==="az"?az:st.autSort==="read"?(a,b)=>b.read-a.read||b.own.length-a.own.length||az(a,b):(a,b)=>b.own.length-a.own.length||b.read-a.read||az(a,b));
+  const own=all.reduce((n,a)=>n+a.own.length,0),read=all.reduce((n,a)=>n+a.read,0);
+  $("#autKpis").innerHTML=[[all.length,"autrices et auteurs"],[own,"livres que j'ai"],[read,"livres lus"]].map(([v,t])=>`<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join("");
+  const o={reading:0,read:1,tbr:2,dnf:3,wish:4};
+  $("#autOut").innerHTML=l.map(a=>{const n=a.own.length,on=st.autOpen===a.k;return`<div class="aut"><button data-aut="${a.k}" aria-expanded="${on}"><span class="nm">${esc(a.name)}</span><span class="ct"><b>${a.read}</b> lu${a.read>1?"s":""} sur <b>${n}</b></span><span class="bar"><i style="width:${Math.round(a.read/n*100)}%"></i></span>${a.wish.length?`<span class="tags"><span class="tag">♡ ${a.wish.length} dans ma wishlist</span></span>`:""}</button>${on?`<div class="list">${[...a.own,...a.wish].sort((x,y)=>o[x.list]-o[y.list]||x.title.localeCompare(y.title,"fr",{numeric:true})).map(b=>`<div class="row" data-open="${b.id}">${cover(b,40)}<div><div class="t">${esc(b.title)}</div><div class="s">${b.series?esc(b.series)+(b.part?" T"+esc(b.part):""):""}</div></div><span class="tag${b.list==="read"?" a":""}">${LISTS[b.list]||""}</span></div>`).join("")}</div>`:""}</div>`}).join("")||`<div class="card empty">${loaded.b?"Personne ne correspond.":"Chargement…"}</div>`;
+}
+$("#qAut").addEventListener("input",renderAut);
+$("#autSort").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;st.autSort=b.dataset.m;$("#autSort").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderAut()});
+$("#autOut").addEventListener("click",e=>{const b=e.target.closest("[data-aut]");if(b){st.autOpen=st.autOpen===b.dataset.aut?"":b.dataset.aut;renderAut();const n=$("#autOut").querySelector(`[data-aut="${b.dataset.aut}"]`);if(n)n.focus({preventScroll:true})}});
 function serInfo(id,s){
   const t=s.tomes||[],planned=+s.planned||0,pub=+s.published||0,n=Math.max(planned,pub,t.length);
   const lu=t.filter(x=>x==="✅ Lu").length,own=t.filter(x=>x&&x!=="").length,enc=t.includes("📖 En cours");
