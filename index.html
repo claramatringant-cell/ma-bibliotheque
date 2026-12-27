@@ -266,7 +266,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 <input type="file" id="fileIn" accept="image/*" hidden><input type="file" id="jsonIn" accept=".json,application/json" hidden>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="covers-data.js"></script>
+<script src="covers-data.js"></script><script src="covers-extra.js"></script>
 <script>
 window.LOCALCOV={};
 window.claude=(()=>{
@@ -321,7 +321,7 @@ let db=null,assets=null,downloads=null,sample=null;
 let B={},S={},META={goals:{}},loaded={b:false,s:false};
 const st={tbrMode:"shelf",tbrGenre:"",year:new Date().getFullYear(),statYear:new Date().getFullYear(),avis:"all",mood:""};
 let COV={};
-COV=window.COVERDATA||{};
+COV=Object.assign({},window.COVERDATA||{},window.COVEREXTRA||{});
 
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
 function col(t){let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;return PAL[h%PAL.length]}
