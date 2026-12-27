@@ -221,7 +221,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .aut .bar,.aut .tags{grid-column:1/-1}
 .aut .list{padding:0 12px 12px}
 </style>
-  <div class="top"><h2>Mes autrices et auteurs</h2><label class="search">🔎<input id="qAut" placeholder="Autrice ou auteur" aria-label="Rechercher une autrice ou un auteur"></label><div class="seg" id="autSort"><button data-m="todo" aria-pressed="true">Plus à lire</button><button data-m="cur" aria-pressed="false">En cours</button><button data-m="done" aria-pressed="false">Tout lu ✓</button><button data-m="read" aria-pressed="false">Plus lus</button><button data-m="az" aria-pressed="false">A-Z</button></div></div>
+  <div class="top"><h2>Mes autrices et auteurs</h2><label class="search">🔎<input id="qAut" placeholder="Autrice ou auteur" aria-label="Rechercher une autrice ou un auteur"></label><div class="seg" id="autSort"><button data-m="todo" aria-pressed="true">Plus à lire</button><button data-m="done" aria-pressed="false">Tout lu ✓</button><button data-m="read" aria-pressed="false">Plus lus</button><button data-m="az" aria-pressed="false">A-Z</button></div></div>
   <div class="kpis" id="autKpis" style="margin:0 0 16px"></div>
   <div id="autOut"></div>
 </section>
@@ -441,10 +441,10 @@ function autList(){
 }
 function renderAut(){
   const q=norm($("#qAut").value),all=autList(),az=(a,b)=>a.name.localeCompare(b.name,"fr");
-  const byRead=(a,b)=>b.read-a.read||az(a,b),done=a=>a.read&&!a.todo,cur=a=>a.todo&&(a.read||a.own.some(b=>b.list==="reading"));
-  const l=all.filter(a=>a.k.includes(q)&&(st.autSort==="todo"?a.todo:st.autSort==="cur"?cur(a):st.autSort==="done"?done(a):true)).sort(st.autSort==="az"?az:st.autSort==="todo"?(a,b)=>b.todo-a.todo||az(a,b):byRead);
+  const byRead=(a,b)=>b.read-a.read||az(a,b),done=a=>a.read&&!a.todo;
+  const l=all.filter(a=>a.k.includes(q)&&(st.autSort==="todo"?a.todo:st.autSort==="done"?done(a):true)).sort(st.autSort==="az"?az:st.autSort==="todo"?(a,b)=>b.todo-a.todo||az(a,b):byRead);
   const todo=all.reduce((n,a)=>n+a.todo,0),read=all.reduce((n,a)=>n+a.read,0);
-  $("#autKpis").innerHTML=[[all.length,"autrices et auteurs"],[todo,"livres à lire"],[read,"livres lus"],[all.filter(cur).length,"autrices et auteurs en cours"],[all.filter(done).length,"autrices et auteurs dont j'ai tout lu"]].map(([v,t])=>`<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join("");
+  $("#autKpis").innerHTML=[[all.length,"autrices et auteurs"],[todo,"livres à lire"],[read,"livres lus"],[all.filter(a=>a.todo).length,"autrices et auteurs en cours"],[all.filter(done).length,"autrices et auteurs dont j'ai tout lu"]].map(([v,t])=>`<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join("");
   const o={reading:0,read:1,tbr:2,dnf:3,wish:4};
   $("#autOut").innerHTML=l.map(a=>{const n=a.own.length,on=st.autOpen===a.k;return`<div class="aut"><button data-aut="${a.k}" aria-expanded="${on}"><span class="nm">${esc(a.name)}</span><span class="ct">${st.autSort==="todo"?`<b>${a.todo}</b> à lire`:`<b>${a.read}</b> lu${a.read>1?"s":""} sur <b>${n}</b>`}</span><span class="bar"><i style="width:${Math.round(a.read/n*100)}%"></i></span><span class="tags">${st.autSort==="todo"?`<span class="tag">${a.read} lu${a.read>1?"s":""} sur ${n}</span>`:a.todo?`<span class="tag">${a.todo} à lire</span>`:done(a)?`<span class="tag a">Tout lu ✓</span>`:""}${a.wish.length?`<span class="tag">♡ ${a.wish.length} dans ma wishlist</span>`:""}</span></button>${on?`<div class="list">${[...a.own,...a.wish].sort((x,y)=>o[x.list]-o[y.list]||x.title.localeCompare(y.title,"fr",{numeric:true})).map(b=>`<div class="row" data-open="${b.id}">${cover(b,40)}<div><div class="t">${esc(b.title)}</div><div class="s">${b.series?esc(b.series)+(b.part?" T"+esc(b.part):""):""}</div></div><span class="tag${b.list==="read"?" a":""}">${LISTS[b.list]||""}</span></div>`).join("")}</div>`:""}</div>`}).join("")||`<div class="card empty">${loaded.b?"Personne ne correspond.":"Chargement…"}</div>`;
 }
