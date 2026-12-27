@@ -615,8 +615,8 @@ function doPost(e) {
 function snapshot(){return{savedAt:new Date().toISOString(),livres:books(),series:Object.entries(S).map(([id,s])=>({id,...s})),reglages:META}}
 function gStatus(t){$("#syncTxt").textContent=t}
 let gTimer=null,gBusy=false,gGen=0;
-async function gPush(){if(!G.url)return;if(gBusy){clearTimeout(gTimer);gTimer=setTimeout(gPush,3000);return}gBusy=true;gStatus("Sauvegarde Google…");const gen=gGen;const data=snapshot();
-  try{const r=await fetch(G.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({t:G.tok,data})}).then(r=>r.json());if(!r.ok)throw r;G.at=data.savedAt;if(gen===gGen){G.dirty=false;try{localStorage.removeItem("gPend")}catch(_){}}gStatus("Sauvegardé sur Google ✓ "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}))}
+async function gPush(force){if(!G.url)return;if(gBusy){clearTimeout(gTimer);gTimer=setTimeout(gPush,3000);return}gBusy=true;gStatus("Sauvegarde Google…");
+  try{if(!(force===true&&!G.at)){const d=await fetch(G.url+(G.url.includes("?")?"&":"?")+"t="+encodeURIComponent(G.tok)).then(r=>r.json());if(d.erreur)throw d;if(Array.isArray(d.livres)&&d.savedAt&&d.savedAt!==G.at)await gMerge(d)}const gen=gGen;const data=snapshot();const r=await fetch(G.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({t:G.tok,data})}).then(r=>r.json());if(!r.ok)throw r;G.at=data.savedAt;if(gen===gGen){G.dirty=false;try{localStorage.removeItem("gPend")}catch(_){}}gStatus("Sauvegardé sur Google ✓ "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}))}
   catch(e){gStatus(e&&e.erreur==="code"?"Google : code incorrect":"Google injoignable, réessai plus tard");clearTimeout(gTimer);gTimer=setTimeout(gPush,60000)}gBusy=false}
 addEventListener("biblio-change",e=>{if(!G.url||(e.detail&&e.detail.remote))return;gGen++;G.dirty=true;clearTimeout(gTimer);gTimer=setTimeout(gPush,1500)});
 async function gMerge(d){let pend={};try{pend=JSON.parse(localStorage.getItem("gPend")||"{}")}catch(_){}
@@ -626,7 +626,7 @@ async function gMerge(d){let pend={};try{pend=JSON.parse(localStorage.getItem("g
   await db.replaceAll({livres:[...L.values()],series:[...Sx.values()],reglages:reg},true)}
 async function gPull(manual){if(!G.url||gBusy)return;gStatus("Lecture de Google…");
   try{const d=await fetch(G.url+(G.url.includes("?")?"&":"?")+"t="+encodeURIComponent(G.tok)).then(r=>r.json());if(d.erreur)throw d;
-    if(G.dirty&&!manual){clearTimeout(gTimer);if(Array.isArray(d.livres)&&d.savedAt&&(!G.at||d.savedAt>G.at))await gMerge(d);return gPush()}if(Array.isArray(d.livres)&&d.savedAt&&(manual||!G.at||d.savedAt>G.at)){await db.replaceAll(d,true);G.at=d.savedAt;gStatus("À jour avec Google ✓");if(manual)toast(`Bibliothèque récupérée de Google : ${d.livres.length} livres ✓`)}
+    if(G.dirty&&!manual){clearTimeout(gTimer);return gPush()}if(Array.isArray(d.livres)&&d.savedAt&&(manual||d.savedAt!==G.at)){await db.replaceAll(d,true);G.at=d.savedAt;gStatus("À jour avec Google ✓");if(manual)toast(`Bibliothèque récupérée de Google : ${d.livres.length} livres ✓`)}
     else if(!Array.isArray(d.livres)){gPush()}else gStatus("À jour avec Google ✓")}
   catch(e){gStatus(e&&e.erreur==="code"?"Google : code incorrect":"Google injoignable")}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")gPull();else if(G.dirty){clearTimeout(gTimer);gPush()}});addEventListener("pagehide",()=>{if(G.dirty){clearTimeout(gTimer);gPush()}});setInterval(()=>{if(document.visibilityState==="visible"&&!G.dirty)gPull()},60000);
@@ -638,7 +638,7 @@ function gSetup(){modal(`<h3>Sauvegarde Google</h3><p class="muted" style="margi
   $("#gCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("#gCode").value);toast("Code copié ✓")}catch(e){$("#gCode").select();toast("Sélectionné : fais Copier")}};
   $("#gTok").oninput=()=>{$("#gCode").value=gScript($("#gTok").value.trim())};
   const keep=()=>{const u=$("#gUrl").value.trim(),t=$("#gTok").value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)){toast("L'URL doit commencer par https://script.google.com/macros/s/ et finir par /exec");return false}try{localStorage.setItem("gUrl",u);if(t)localStorage.setItem("gTok",t)}catch(_){}return true};
-  $("#gSave").onclick=()=>{if(keep()){closeModal();gPush()}};
+  $("#gSave").onclick=()=>{if(keep()){closeModal();gPush(true)}};
   $("#gGet").onclick=()=>{if(keep()){closeModal();gPull(true)}}})}
 $("#gBtn").onclick=gSetup;
 
