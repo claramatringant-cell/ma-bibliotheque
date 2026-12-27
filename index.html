@@ -163,9 +163,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 </section>
 
 <section class="view" id="v-wishlist">
-  <div class="top"><h2>Ma wishlist</h2><label class="search">🔎<input id="qWish" placeholder="Titre ou autrice" aria-label="Rechercher dans la wishlist"></label></div>
+  <div class="top"><h2>Ma wishlist</h2><label class="search">🔎<input id="qWish" placeholder="Titre ou autrice" aria-label="Rechercher dans la wishlist"></label><div class="seg" id="wishMode"><button data-m="shelf" aria-pressed="true">Couvertures</button><button data-m="list" aria-pressed="false">Liste</button></div></div>
   <div class="kpis" id="wishKpis" style="margin:0 0 16px"></div>
-  <div class="list" id="wishOut"></div>
+  <div id="wishOut"></div>
 </section>
 
 <section class="view" id="v-series">
@@ -319,7 +319,7 @@ const VIEWS=[["accueil","Accueil","⌂"],["tbr","Pile à lire","📚"],["lus","L
 const PAL=["#5a0f27","#8c2546","#5c3a21","#7a4b2c","#a3405e","#6d2b3d","#8a6a4f","#4a1d2a","#b0607e","#3f2a1d"];
 let db=null,assets=null,downloads=null,sample=null;
 let B={},S={},META={goals:{}},loaded={b:false,s:false};
-const st={tbrMode:"shelf",tbrGenre:"",year:new Date().getFullYear(),statYear:new Date().getFullYear(),avis:"all",mood:""};
+const st={tbrMode:"shelf",wishMode:"shelf",tbrGenre:"",year:new Date().getFullYear(),statYear:new Date().getFullYear(),avis:"all",mood:""};
 let COV={};
 COV=Object.assign({},window.COVERDATA||{},window.COVEREXTRA||{});
 
@@ -395,7 +395,7 @@ function renderWish(){
   if(q)l=l.filter(b=>norm(b.title+" "+b.author).includes(q));
   const pr={"Haute":0,"High":0,"Moyenne":1,"Medium":1};
   l.sort((a,b)=>(pr[a.priority]??2)-(pr[b.priority]??2)||(a.author||"").localeCompare(b.author||""));
-  $("#wishOut").innerHTML=l.map(b=>`<div class="row" data-open="${b.id}">${cover(b,44)}<div><div class="t">${esc(b.title)}</div><div class="s">${esc(b.author||"")}${b.release?" · sort le "+fdate(b.release):""}</div><div class="tags">${b.price?`<span class="tag">${b.priceEst?"≈ ":""}${esc(euro(b.price))}</span>`:""}${b.edition?`<span class="tag s">${esc(b.edition)}</span>`:""}${b.priority?`<span class="tag a">${esc(b.priority)}</span>`:""}</div></div><button class="btn sm" data-bought="${b.id}">Acheté ✓</button></div>`).join("")||`<div class="card empty">${loaded.b?"Ta wishlist est vide.":"Chargement…"}</div>`;
+  $("#wishOut").innerHTML=!l.length?`<div class="card empty">${loaded.b?"Ta wishlist est vide.":"Chargement…"}</div>`:st.wishMode==="shelf"?`<div class="shelf">${l.map(b=>`<button class="book" data-open="${b.id}"><div class="w">${cover(b)}${b.release&&b.release>new Date().toISOString().slice(0,10)?`<span class="badge">${fdate(b.release).replace(/ \d{4}$/,"")}</span>`:""}</div><b>${esc(b.title)}</b><span>${esc(b.author||"")}${b.price?" · "+(b.priceEst?"≈ ":"")+esc(euro(b.price)):""}</span></button>`).join("")}</div>`:`<div class="list">`+l.map(b=>`<div class="row" data-open="${b.id}">${cover(b,44)}<div><div class="t">${esc(b.title)}</div><div class="s">${esc(b.author||"")}${b.release?" · sort le "+fdate(b.release):""}</div><div class="tags">${b.price?`<span class="tag">${b.priceEst?"≈ ":""}${esc(euro(b.price))}</span>`:""}${b.edition?`<span class="tag s">${esc(b.edition)}</span>`:""}${b.priority?`<span class="tag a">${esc(b.priority)}</span>`:""}</div></div><button class="btn sm" data-bought="${b.id}">Acheté ✓</button></div>`).join("")+`</div>`;
 }
 function serInfo(id,s){
   const t=s.tomes||[],planned=+s.planned||0,pub=+s.published||0,n=Math.max(planned,pub,t.length);
@@ -519,6 +519,7 @@ document.addEventListener("click",e=>{
   if(x=t.closest("[data-g]")){st.tbrGenre=x.dataset.g;renderTbr();return}
   if(x=t.closest("[data-y]")){st.year=x.dataset.y;renderLus();return}
   if(x=t.closest("[data-sy]")){st.statYear=x.dataset.sy;renderStats();return}
+  if(x=t.closest("#wishMode [data-m]")){st.wishMode=x.dataset.m;$("#wishMode").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y===x));renderWish();try{localStorage.setItem("wishMode",st.wishMode)}catch(_){}return}
   if(x=t.closest("#tbrMode [data-m]")){st.tbrMode=x.dataset.m;$("#tbrMode").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y===x));renderTbr();try{localStorage.setItem("tbrMode",st.tbrMode)}catch(_){}return}
   if(x=t.closest("#avisMode [data-m]")){st.avis=x.dataset.m;$("#avisMode").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y===x));renderAvis();return}
   if(x=t.closest("[data-close]")&&t.closest("#mbox")){closeModal()}
@@ -526,6 +527,7 @@ document.addEventListener("click",e=>{
 ["#qTbr","#qLus","#qWish","#qSer"].forEach(s=>$(s).addEventListener("input",render));
 $("#goalSave").onclick=async()=>{const y=$("#goalYear").textContent,v=+$("#goalIn").value;if(!db)return;META.goals={...(META.goals||{}),[y]:v||null};render();try{await db.doc("meta/settings").set(META);toast("Objectif enregistré ✓")}catch(e){toast("Enregistrement impossible.")}};
 $("#pickBtn").onclick=()=>{const l=byList("tbr");if(!l.length)return;const own=l.filter(b=>b.audioOwned),pool=Math.random()<.5&&own.length?own:l;openBook(pool[Math.floor(Math.random()*pool.length)].id)};
+try{const m=localStorage.getItem("wishMode");if(m){st.wishMode=m;$("#wishMode").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y.dataset.m===m))}}catch(_){}
 try{const m=localStorage.getItem("tbrMode");if(m){st.tbrMode=m;$("#tbrMode").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y.dataset.m===m))}}catch(_){}
 
 const MOODS=["Cosy","Romantasy","Dark","Spicy","Rapide à lire","Pleurer 😭","En audio 🎧"];
