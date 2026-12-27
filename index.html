@@ -140,6 +140,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
     <svg class="ring" id="ring" viewBox="0 0 120 120" aria-label="Objectif de l'année"></svg>
   </div>
   <div class="kpis" id="kpis"></div>
+  <div id="defiHome"></div>
   <div id="importBox"></div>
   <h3 class="sec">En ce moment</h3>
   <div class="grid2" id="current"></div>
@@ -190,6 +191,24 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
   <div class="legend"><span><i style="background:var(--bord2)"></i>Lu</span><span><i style="background:var(--tan)"></i>En cours</span><span><i style="background:var(--soft);border:1px solid var(--bord2)"></i>Possédé</span><span><i style="background:#c9cad1"></i>Emprunté</span><span><i style="border:1px dashed var(--mute)"></i>À acheter</span><span>Touche un tome pour changer son état.</span></div>
   <div class="kpis" id="serKpis" style="margin:0 0 6px"></div>
   <div id="serOut"></div>
+</section>
+
+<section class="view" id="v-defi">
+<style>
+.defi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:20px;width:100%;text-align:left;color:inherit;font:inherit;display:grid;gap:10px}
+.defi b{font:700 26px 'Playfair Display',serif;color:var(--acc)}
+#defiHome .defi{margin:16px 0 0;cursor:pointer}
+.slot{border:2px dashed var(--line);border-radius:8px;background:none;aspect-ratio:2/3;width:100%;display:grid;place-content:center;justify-items:center;gap:4px;color:var(--mute);font:700 24px 'Playfair Display',serif;cursor:pointer}
+.slot small{font:600 12px Inter,sans-serif}
+#v-defi .num{position:absolute;top:6px;left:6px;background:var(--bord);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:2px 7px}
+#v-defi .lu .cov,#v-defi .lu .spine{opacity:.55}
+#v-defi .ok{position:absolute;inset:auto 6px 6px;background:var(--bord2);color:#fff;border-radius:8px;text-align:center;font-size:12px;font-weight:700;padding:4px}
+#dfL{max-height:52vh;overflow:auto;display:grid;gap:8px;align-content:start}
+</style>
+  <div class="top"><h2>27 pour 2027</h2><button class="btn" id="defiAdd">Choisir mes livres</button></div>
+  <p class="muted" style="margin:-8px 0 16px">Les 27 livres que je veux absolument lire en 2027.</p>
+  <div id="defiBar"></div>
+  <div class="shelf" id="defiOut"></div>
 </section>
 
 <section class="view" id="v-autrices">
@@ -330,7 +349,7 @@ const LISTS={tbr:"Pile à lire",reading:"En cours",read:"Lu",dnf:"Abandonné",wi
 const EDITIONS=["","Poche","Broché","Broché jaspage","Relié","Broché (anglais)","Relié (anglais)","Édition spéciale anglaise","Ebook offert"];
 const FORMATS={papier:"Papier",ebook:"Ebook",audio:"Audio"};
 const TSTATES=["","📚 Possédé","📖 En cours","✅ Lu","🔖 Emprunté"];
-const VIEWS=[["accueil","Accueil","⌂"],["tbr","Pile à lire","📚"],["lus","Lus","✓"],["wishlist","Wishlist","♡"],["series","Séries","▤"],["autrices","Autrices","❦"],["stats","Stats","▥"],["avis","Avis","✎"]];
+const VIEWS=[["accueil","Accueil","⌂"],["tbr","Pile à lire","📚"],["lus","Lus","✓"],["wishlist","Wishlist","♡"],["defi","27 pour 2027","★"],["series","Séries","▤"],["autrices","Autrices","❦"],["stats","Stats","▥"],["avis","Avis","✎"]];
 const PAL=["#5a0f27","#8c2546","#5c3a21","#7a4b2c","#a3405e","#6d2b3d","#8a6a4f","#4a1d2a","#b0607e","#3f2a1d"];
 let db=null,assets=null,downloads=null,sample=null;
 let B={},S={},META={goals:{}},loaded={b:false,s:false};
@@ -350,14 +369,14 @@ const yearOf=b=>(b.end||b.start||"").slice(0,4);
 /* ---------- navigation ---------- */
 $("#nav").innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}" data-v="${k}"><span class="ic">${i}</span>${l}<span class="n" id="n-${k}"></span></a>`).join("");
 $("#tabbar").innerHTML=[["accueil","Accueil","⌂"],["tbr","TBR","📚"],["lus","Lus","✓"],["wishlist","Wishlist","♡"],["series","Séries","▤"],["plus","Plus","…"]].map(([k,l,i])=>`<a href="#${k}" data-v="${k}"><b>${i}</b>${l}</a>`).join("");
-function route(){let v=(location.hash||"#accueil").slice(1);if(v==="plus"){openMore();v=cur||"accueil";history.replaceState(null,"","#"+v)}if(!VIEWS.some(x=>x[0]===v))v="accueil";cur=v;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));document.querySelectorAll("[data-v]").forEach(a=>a.dataset.v===v||(a.dataset.v==="plus"&&["autrices","stats","avis"].includes(v))?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));scrollTo(0,0)}
+function route(){let v=(location.hash||"#accueil").slice(1);if(v==="plus"){openMore();v=cur||"accueil";history.replaceState(null,"","#"+v)}if(!VIEWS.some(x=>x[0]===v))v="accueil";cur=v;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));document.querySelectorAll("[data-v]").forEach(a=>a.dataset.v===v||(a.dataset.v==="plus"&&["defi","autrices","stats","avis"].includes(v))?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));scrollTo(0,0)}
 let cur="accueil";addEventListener("hashchange",route);
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)location.hash=g.dataset.go});
-function openMore(){modal(`<h3>Plus</h3>${[["autrices","❦ Mes autrices et auteurs"],["stats","▥ Mes stats"],["avis","✎ Mes avis"]].map(([k,l])=>`<a class="btn ghost" style="text-decoration:none;text-align:center;padding-top:11px" href="#${k}" data-close>${l}</a>`).join("")}<button class="btn ghost" id="exportBtn2">Exporter mes données</button><button class="btn ghost" id="importBtn2">Importer une sauvegarde</button><button class="btn ghost" id="gBtn2">Sauvegarde Google</button><button class="btn" data-close>Fermer</button>`);$("#exportBtn2").onclick=exportData;$("#importBtn2").onclick=()=>{closeModal();askImport()};$("#gBtn2").onclick=()=>{closeModal();gSetup()}}
+function openMore(){modal(`<h3>Plus</h3>${[["defi","★ 27 pour 2027"],["autrices","❦ Mes autrices et auteurs"],["stats","▥ Mes stats"],["avis","✎ Mes avis"]].map(([k,l])=>`<a class="btn ghost" style="text-decoration:none;text-align:center;padding-top:11px" href="#${k}" data-close>${l}</a>`).join("")}<button class="btn ghost" id="exportBtn2">Exporter mes données</button><button class="btn ghost" id="importBtn2">Importer une sauvegarde</button><button class="btn ghost" id="gBtn2">Sauvegarde Google</button><button class="btn" data-close>Fermer</button>`);$("#exportBtn2").onclick=exportData;$("#importBtn2").onclick=()=>{closeModal();askImport()};$("#gBtn2").onclick=()=>{closeModal();gSetup()}}
 
 /* ---------- rendering ---------- */
-function render(){renderCounts();renderHome();renderTbr();renderLus();renderWish();renderSeries();renderAut();renderStats();renderAvis();if($("#dlg").classList.contains("on")&&openId&&!B[openId])closeDlg()}
-function renderCounts(){const c={tbr:byList("tbr").length,lus:byList("read").length,wishlist:byList("wish").length,series:Object.keys(S).length,autrices:autList().length};for(const k in c){const e=$("#n-"+k);if(e)e.textContent=c[k]||""}}
+function render(){renderCounts();renderHome();renderTbr();renderLus();renderWish();renderSeries();renderAut();renderDefi();renderStats();renderAvis();if($("#dlg").classList.contains("on")&&openId&&!B[openId])closeDlg()}
+function renderCounts(){const c={tbr:byList("tbr").length,lus:byList("read").length,wishlist:byList("wish").length,series:Object.keys(S).length,autrices:autList().length,defi:defiList().length};for(const k in c){const e=$("#n-"+k);if(e)e.textContent=c[k]||""}}
 function goal(y){return +(META.goals&&META.goals[y])||0}
 function renderHome(){
   const y=new Date().getFullYear(),readY=byList("read").filter(b=>yearOf(b)==y).length,g=goal(y);
@@ -432,6 +451,29 @@ function renderAut(){
 $("#qAut").addEventListener("input",renderAut);
 $("#autSort").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;st.autSort=b.dataset.m;$("#autSort").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderAut()});
 $("#autOut").addEventListener("click",e=>{const b=e.target.closest("[data-aut]");if(b){st.autOpen=st.autOpen===b.dataset.aut?"":b.dataset.aut;renderAut();const n=$("#autOut").querySelector(`[data-aut="${b.dataset.aut}"]`);if(n)n.focus({preventScroll:true})}});
+const defiList=()=>books().filter(b=>b.defi27).sort((a,b)=>a.defi27-b.defi27);
+function defiCard(l){const r=l.filter(b=>b.list==="read").length;return`<span><b>${r}</b> lu${r>1?"s":""} sur 27 · ${l.length<27?`${l.length} choisi${l.length>1?"s":""}, encore ${27-l.length} à choisir`:"ma liste est complète ✓"}</span><span class="bar"><i style="width:${Math.round(r/27*100)}%"></i></span>`}
+function renderDefi(){
+  const l=defiList();
+  $("#defiHome").innerHTML=`<button class="defi" data-go="defi"><strong>★ 27 pour 2027</strong>${defiCard(l)}</button>`;
+  $("#defiBar").innerHTML=`<div class="defi">${defiCard(l)}</div>`;
+  $("#defiAdd").textContent=l.length?"Modifier ma liste":"Choisir mes livres";
+  $("#defiOut").innerHTML=l.map((b,i)=>`<button class="book${b.list==="read"?" lu":""}" data-open="${b.id}"><div class="w">${cover(b)}<i class="num" style="font-style:normal">${i+1}</i>${b.list==="read"?`<div class="ok">Lu ✓</div>`:b.list==="reading"?`<div class="ok">En cours</div>`:""}</div><b>${esc(b.title)}</b><span>${esc(b.author||"")}${b.list==="wish"?" · ♡ à acheter":""}</span></button>`).join("")+Array.from({length:Math.max(0,27-l.length)},(_,i)=>`<div class="book"><button class="slot" data-defi-add aria-label="Choisir le livre ${l.length+i+1}">${l.length+i+1}<small>+ Choisir</small></button></div>`).join("");
+}
+function setDefi(id,on){if(on&&defiList().length>=27){toast("Tu as déjà tes 27 livres. Retires-en un pour en choisir un autre.");return false}save(id,{defi27:on?Date.now():{__delete__:true}});return true}
+function pickDefi(){
+  let tab="tbr";
+  modal(`<h3>Mes 27 pour 2027</h3><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div class="seg" id="dfT"><button data-m="tbr" aria-pressed="true">Pile à lire</button><button data-m="wish" aria-pressed="false">Wishlist</button><button data-m="sel" aria-pressed="false">Choisis</button></div><b id="dfN"></b></div><label class="search">🔎<input id="dfQ" placeholder="Titre ou autrice" aria-label="Rechercher un livre"></label><div id="dfL"></div><button class="btn" data-close>Terminé</button>`,()=>{
+    const n=()=>$("#dfN").textContent=defiList().length+" / 27";
+    const draw=()=>{n();const q=norm($("#dfQ").value);const l=(tab==="sel"?defiList():books().filter(b=>b.list===tab||(tab==="tbr"&&b.list==="reading")).sort((a,b)=>(a.author||"").localeCompare(b.author||"","fr")||a.title.localeCompare(b.title,"fr",{numeric:true}))).filter(b=>norm(b.title+" "+b.author).includes(q));
+      $("#dfL").innerHTML=l.map(b=>`<button class="row" data-df="${b.id}" aria-pressed="${!!b.defi27}">${cover(b,36)}<div><div class="t">${esc(b.title)}</div><div class="s">${esc(b.author||"")}</div></div><span class="tag${b.defi27?" a":""}">${b.defi27?"★ Choisi":"+ Choisir"}</span></button>`).join("")||`<div class="card empty">Aucun livre.</div>`};
+    $("#dfQ").oninput=draw;
+    $("#dfT").onclick=e=>{const x=e.target.closest("[data-m]");if(!x)return;tab=x.dataset.m;$("#dfT").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y===x));draw();$("#dfL").scrollTop=0};
+    $("#dfL").onclick=e=>{const x=e.target.closest("[data-df]");if(!x)return;const on=!B[x.dataset.df].defi27;if(!setDefi(x.dataset.df,on))return;x.setAttribute("aria-pressed",on);const t=x.querySelector(".tag");t.className="tag"+(on?" a":"");t.textContent=on?"★ Choisi":"+ Choisir";n()};
+    draw()});
+}
+$("#defiAdd").onclick=pickDefi;
+$("#defiOut").addEventListener("click",e=>{if(e.target.closest("[data-defi-add]"))pickDefi()});
 function serInfo(id,s){
   const t=s.tomes||[],planned=+s.planned||0,pub=+s.published||0,n=Math.max(planned,pub,t.length);
   const lu=t.filter(x=>x==="✅ Lu").length,own=t.filter(x=>x&&x!=="").length,enc=t.includes("📖 En cours");
@@ -499,6 +541,7 @@ function openBook(id){
   <div class="pbody">
    <div><div class="lbl" style="margin-bottom:6px">Où est ce livre ?</div><div class="seg" id="pList">${Object.entries(LISTS).map(([k,l])=>`<button data-l="${k}" aria-pressed="${b.list===k}">${l}</button>`).join("")}</div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap">${b.list==="tbr"||b.list==="wish"?`<button class="btn" id="pStart">Commencer aujourd'hui</button>`:""}${b.list==="reading"?`<button class="btn" id="pFin">J'ai fini</button>`:""}</div>
+   ${b.defi27||b.list==="tbr"||b.list==="wish"||b.list==="reading"?`<div class="toggles"><button class="tg" id="pDefi" aria-pressed="${!!b.defi27}">★ Dans mes 27 pour 2027</button></div>`:""}
    ${b.list==="read"||b.list==="dnf"||b.list==="reading"?`<div class="two">${f("start","Commencé le","date")}${f("end","Fini le","date")}</div>`:""}
    ${b.list==="reading"?`<div class="two">${f("page","Page actuelle","number",'min="0"')}${f("pages","Nombre de pages","number",'min="0"')}</div>`:`<div class="two">${f("pages","Nombre de pages","number",'min="0"')}<div></div></div>`}
    ${b.list==="read"||b.list==="dnf"?`<div><div class="lbl">Ma note</div><div class="pick" id="pR">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${(b.rating||0)>=n?"on":""}" aria-label="${n} étoile${n>1?"s":""}">★</button>`).join("")}</div></div><div><div class="lbl">Spice</div><div class="pick" id="pS">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${(b.spice||0)>=n?"on":""}" aria-label="spice ${n}">🌶️</button>`).join("")}</div></div><div class="toggles"><button class="tg" data-t="fav" aria-pressed="${!!b.fav}">♥ Coup de cœur</button><button class="tg" data-t="cried" aria-pressed="${!!b.cried}">😭 J'ai pleuré</button></div>`:""}
@@ -515,6 +558,7 @@ function openBook(id){
   $("#pX").onclick=closeDlg;
   $("#panel").querySelectorAll("[data-k]").forEach(el=>el.addEventListener("change",()=>{let v=el.value.trim();if(el.type==="number")v=v===""?null:+v;if(el.dataset.k==="title"&&!v){el.value=B[id].title;return}if(el.type==="url"&&v&&!/^https:\/\//.test(v)){toast("Le lien doit commencer par https://");return}const p={[el.dataset.k]:v===""||v==null?{__delete__:true}:v};if(el.dataset.k==="price"&&B[id].priceEst)p.priceEst={__delete__:true};save(id,p).then(()=>{if(el.dataset.k==="price")openBook(id)})}));
   $("#pList").onclick=e=>{const x=e.target.closest("[data-l]");if(!x)return;const l=x.dataset.l,p={list:l};if(l==="reading"&&!B[id].start)p.start=today();if((l==="read"||l==="dnf")&&!B[id].end)p.end=today();save(id,p).then(()=>openBook(id));if(l==="read")linkSeries(id)};
+  $("#pDefi")&&($("#pDefi").onclick=e=>{const on=!B[id].defi27;if(setDefi(id,on))e.currentTarget.setAttribute("aria-pressed",on)});
   $("#pStart")&&($("#pStart").onclick=()=>{startBook(id);openBook(id)});
   $("#pFin")&&($("#pFin").onclick=()=>{closeDlg();finishBook(id)});
   const pick=(sel,k)=>{const p=$(sel);if(p)p.onclick=e=>{const x=e.target.closest("[data-r]");if(!x)return;let r=+x.dataset.r;if(B[id][k]===r)r=0;save(id,{[k]:r||{__delete__:true}});p.querySelectorAll("button").forEach(y=>y.classList.toggle("on",+y.dataset.r<=r))}};
