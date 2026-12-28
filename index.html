@@ -165,7 +165,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 </section>
 
 <section class="view" id="v-lus">
-  <div class="top"><h2>Mes lectures</h2><label class="search">🔎<input id="qLus" placeholder="Titre ou autrice" aria-label="Rechercher dans les livres lus"></label></div>
+  <div class="top"><h2>Mes lectures</h2><button class="btn" data-noter></button><label class="search">🔎<input id="qLus" placeholder="Titre ou autrice" aria-label="Rechercher dans les livres lus"></label></div>
   <div class="chips" id="years"></div>
   <div class="scroll"><table class="stack" id="lusTable"></table></div>
 </section>
@@ -275,9 +275,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
     <div class="card"><h3 style="font-size:19px;margin-bottom:12px">Genres</h3><div class="hbars" id="genres"></div></div>
     <div class="card"><h3 style="font-size:19px;margin-bottom:12px">Autrices les plus lues</h3><div class="hbars" id="authors"></div></div>
     <div class="card"><h3 style="font-size:19px;margin-bottom:12px">Mes notes</h3><div class="hbars" id="ratings"></div></div>
-    <div class="card" id="goutsC"><h3 style="font-size:19px;margin-bottom:12px">Mes tropes préférés</h3><div class="hbars" id="goutsH"></div><div class="muted" id="goutsM" style="font-size:13px;margin-top:10px"></div></div>
+    <div class="card" id="goutsC"><h3 style="font-size:19px;margin-bottom:12px">Mes tropes préférés</h3><div class="hbars" id="goutsH"></div><div class="muted" id="goutsM" style="font-size:13px;margin-top:10px"></div><button class="btn sm" data-noter style="margin-top:12px"></button></div>
   </div>
-  <div class="card" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>Objectif de lecture pour</b><span id="goalYear"></span><input id="goalIn" type="number" min="1" max="999" style="width:90px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg)" aria-label="Objectif de livres"><span>livres</span><button class="btn sm" id="goalSave">Enregistrer</button></div>
+  <div class="card" style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>Objectif de lecture pour</b><select class="trS" id="goalYear" aria-label="Année de l'objectif"></select><input id="goalIn" type="number" min="1" max="999" style="width:90px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg)" aria-label="Objectif de livres"><span>livres</span><button class="btn sm" id="goalSave">Enregistrer</button></div>
 </section>
 
 <section class="view" id="v-avis">
@@ -412,7 +412,18 @@ function openMore(){modal(`<h3>Plus</h3>${[["sorties","▦ Calendrier des sortie
 
 /* ---------- rendering ---------- */
 function render(){SX=null;AF=null;renderCounts();renderHome();renderTbr();renderLus();renderWish();renderSeries();renderAut();renderDefi();renderSorties();renderTropes();renderStats();renderAvis();if($("#dlg").classList.contains("on")&&openId&&!B[openId])closeDlg()}
-function renderCounts(){const c={tbr:byList("tbr").length,lus:byList("read").length,wishlist:byList("wish").length,series:Object.keys(S).length,autrices:autList().length,defi:defiList().length,sorties:sortieList().length};for(const k in c){const e=$("#n-"+k);if(e)e.textContent=c[k]||""}}
+const aNoter=()=>byList("read").filter(b=>!b.rating).sort((a,b)=>(b.end||"").localeCompare(a.end||""));
+function noter(){const l=aNoter().map(b=>b.id),n0=l.length;let i=0,ok=0;if(!n0)return;
+  modal(`<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><h3>Noter mes livres</h3><span class="muted" id="noN"></span></div><div class="bar"><i id="noB"></i></div><div id="noO"></div>`,()=>{
+    const draw=()=>{while(i<n0&&!B[l[i]])i++;$("#noB").style.width=Math.round(Math.min(i,n0)/n0*100)+"%";
+      if(i>=n0){$("#noN").textContent="";const r=aNoter().length;$("#noO").innerHTML=`<div class="card empty"><b style="font:700 22px 'Playfair Display',serif">${ok?`${ok} livre${ok>1?"s":""} noté${ok>1?"s":""} !`:"C'est fini !"}</b><br>${ok?"Tes goûts sont à jour. ":""}${r?`Il en reste ${r} sans note.`:""}</div><button class="btn" id="noZ" style="width:100%;margin-top:12px">Terminé</button>`;$("#noZ").onclick=closeModal;return}
+      const id=l[i],b=B[id];$("#noN").textContent=`${i+1} sur ${n0}`;
+      $("#noO").innerHTML=`<div style="display:grid;justify-items:center;text-align:center;gap:8px">${cover(b,130)}<b style="font:700 21px/1.15 'Playfair Display',serif">${esc(b.title)}</b><span class="muted">${esc(b.author||"")}${b.end?" · fini le "+fdate(b.end):""}</span><div class="pick" id="noR">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${(b.rating||0)>=n?"on":""}" style="font-size:34px;min-width:48px;min-height:52px" aria-label="${n} étoile${n>1?"s":""}">★</button>`).join("")}</div><button class="tg" id="noF" aria-pressed="${!!b.fav}">♥ Coup de cœur</button><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;justify-content:center"><button class="btn ghost sm" id="noP" ${i?"":"disabled"}>← Précédent</button><button class="btn ghost sm" id="noS">Passer →</button><button class="btn ghost sm" id="noX">Arrêter là</button></div></div>`;
+      let go=false;$("#noR").onclick=e=>{const x=e.target.closest("[data-r]");if(!x||go)return;go=true;const r=+x.dataset.r;if(!B[id].rating)ok++;$("#noR").querySelectorAll("button").forEach(y=>y.classList.toggle("on",+y.dataset.r<=r));save(id,{rating:r});setTimeout(()=>{if(!$("#noO"))return;i++;draw()},320)};
+      $("#noF").onclick=e=>{const v=!B[id].fav;e.currentTarget.setAttribute("aria-pressed",v);save(id,{fav:v||DEL})};
+      $("#noP").onclick=()=>{i--;draw()};$("#noS").onclick=()=>{i++;draw()};$("#noX").onclick=closeModal};draw()})}
+document.addEventListener("click",e=>{if(e.target.closest("[data-noter]"))noter()});
+function renderCounts(){const nn=aNoter().length;document.querySelectorAll("[data-noter]").forEach(x=>{x.hidden=!nn;x.textContent=`★ Noter mes livres (${nn})`});const c={tbr:byList("tbr").length,lus:byList("read").length,wishlist:byList("wish").length,series:Object.keys(S).length,autrices:autList().length,defi:defiList().length,sorties:sortieList().length};for(const k in c){const e=$("#n-"+k);if(e)e.textContent=c[k]||""}}
 function goal(y){return +(META.goals&&META.goals[y])||0}
 function renderHome(){
   const y=new Date().getFullYear(),readY=byList("read").filter(b=>yearOf(b)==y).length,g=goal(y);
@@ -717,7 +728,7 @@ function renderStats(){
   hbars($("#genres"),cnt(b=>b.genre).slice(0,8));hbars($("#authors"),cnt(b=>b.author).slice(0,8));
   hbars($("#ratings"),[5,4,3,2,1].map(n=>["★".repeat(n),l.filter(b=>b.rating===n).length]));
   {const T=tropTop(),lo=T.filter(x=>x[1].d<-.1).slice(-3).reverse();$("#goutsC").hidden=!T.length;hbars($("#goutsH"),T.slice(0,8).map(([t,x])=>[t,+x.a.toFixed(1)]),5);$("#goutsM").textContent="Note moyenne des livres qui ont ce trope (au moins 3 notés)."+(lo.length?" Ceux qui te plaisent le moins : "+lo.map(([t,x])=>`${t} (${nt(x.a)})`).join(", ")+".":"")}
-  const gy=st.statYear==="all"?new Date().getFullYear():st.statYear;$("#goalYear").textContent=gy;if(document.activeElement!==$("#goalIn"))$("#goalIn").value=goal(gy)||"";
+  const cy=new Date().getFullYear(),nx=today().slice(5)>="12-01"&&!goal(cy+1),gy=st.goalY||(nx?cy+1:cy);$("#goalYear").innerHTML=[...new Set([cy+1,cy,...ys.map(Number)])].sort((a,b)=>b-a).map(y=>`<option ${y===gy?"selected":""}>${y}</option>`).join("");if(document.activeElement!==$("#goalIn"))$("#goalIn").value=goal(gy)||"";
 }
 function renderAvis(){
   let l=books().filter(b=>b.review||b.quote||b.fav||b.moment||b.character);
@@ -896,7 +907,8 @@ document.addEventListener("click",e=>{
   if(x=t.closest("[data-close]")&&t.closest("#mbox")){closeModal()}
 });
 ["#qTbr","#qLus","#qWish","#qSer"].forEach(s=>$(s).addEventListener("input",render));
-$("#goalSave").onclick=async()=>{const y=$("#goalYear").textContent,v=+$("#goalIn").value;if(!db)return;META.goals={...(META.goals||{}),[y]:v||null};render();try{await db.doc("meta/settings").set(META);toast("Objectif enregistré ✓")}catch(e){toast("Enregistrement impossible.")}};
+$("#goalYear").onchange=e=>{st.goalY=+e.target.value;$("#goalIn").value=goal(st.goalY)||""};
+$("#goalSave").onclick=async()=>{const y=$("#goalYear").value,v=+$("#goalIn").value;if(!db)return;st.goalY=+y;META.goals={...(META.goals||{}),[y]:v||null};render();try{await db.doc("meta/settings").set(META);toast(v?`Objectif ${y} : ${v} livres ✓`:"Objectif enlevé")}catch(e){toast("Enregistrement impossible.")}};
 
 try{const m=localStorage.getItem("wishMode");if(m){st.wishMode=m;$("#wishMode").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y.dataset.m===m))}}catch(_){}
 try{const m=localStorage.getItem("wishSort"),x=m&&$("#wishSort").querySelector(`[data-m="${m}"]`);if(x){st.wishSort=m;segOn("#wishSort",x)}}catch(_){}
