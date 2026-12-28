@@ -534,8 +534,9 @@ function lecture(b){
   const tm=(b.title||"").match(/\b(?:tome|partie|livre|vol(?:ume)?\.?|t)\s*(\d+(?:[.,]\d+)?)/i),n=num(b.part)||(tm?num(tm[1]):0),tot=num(String(b.part||"").split("/")[1]);
   if(!b.series)return n>1&&(tm||tot>1)?null:tm||tot>1?{k:"debut",n:1}:{k:"one"};
   const k=norm(b.series),fr=books().filter(x=>x.id!==b.id&&norm(x.series)===k),s=Object.values(S).find(x=>norm(x.name)===k);
-  if(!n)return fr.length||(s&&Math.max(+s.published||0,+s.planned||0)>1)?null:{k:"one"};
   const lu=i=>fr.some(x=>x.list==="read"&&num(x.part)===i)||!!(s&&(s.tomes||[])[i-1]==="✅ Lu");
+  if(isExtra(b)&&partN(b)<1)return lu(1)?{k:"suite",n:partN(b)}:null;
+  if(!n)return fr.length||(s&&Math.max(+s.published||0,+s.planned||0)>1)?null:{k:"one"};
   for(let i=1;i<n;i++)if(!lu(i))return null;
   return n>1?{k:"suite",n}:{k:"debut",n:1}}
 const suite=b=>(lecture(b)||{}).k==="suite";
@@ -616,13 +617,19 @@ function pickDefi(){
 }
 $("#defiAdd").onclick=pickDefi;
 $("#defiOut").addEventListener("click",e=>{if(e.target.closest("[data-defi-add]"))pickDefi()});
+/* préquels et hors-série : livres de la saga dont le tome est 0 ou à virgule */
+const partN=b=>{const n=parseFloat(String(b.part??"").replace(",","."));return isNaN(n)?null:n};
+const isExtra=b=>{const n=partN(b);return n!==null&&(n<1||n%1!==0)};
+const serExtras=s=>books().filter(b=>b.series&&norm(b.series)===norm(s.name)&&isExtra(b)).sort((a,b)=>partN(a)-partN(b));
+const XST={read:"✅ Lu",reading:"📖 En cours",tbr:"📚 Possédé"};
 function serInfo(id,s){
+  const ext=serExtras(s);
   const t=s.tomes||[],planned=+s.planned||0,pub=+s.published||0,n=Math.max(planned,pub,t.length);
   const lu=t.filter(x=>x==="✅ Lu").length,own=t.filter(x=>x&&x!=="").length,enc=t.includes("📖 En cours");
-  const toBuy=s.pause==="✖ Abandonnée"?0:Array.from({length:pub},(_,i)=>i).filter(i=>!t[i]).length;
+  const toBuy=s.pause==="✖ Abandonnée"?0:Array.from({length:pub},(_,i)=>i).filter(i=>!t[i]).length+ext.filter(b=>b.list==="wish"&&!(b.release&&b.release>today())).length;
   let status;const nx=Array.from({length:n},(_,i)=>t[i]||"").findIndex(x=>x!=="✅ Lu");
   if(s.pause)status=s.pause;else if(n&&lu>=n)status=s.pub==="Terminée"?"✔ Terminée":"⭐ À jour";else if(enc)status="📖 En cours";else if(!lu)status="📚 À lire";else status=(t[nx]==="📚 Possédé"||t[nx]==="🔖 Emprunté")?"📖 En cours":nx>=pub&&pub?"⭐ À jour":"🛒 À acheter";
-  return{id,...s,n,lu,toBuy,status,pc:n?Math.round(lu/n*100):0}
+  return{id,...s,ext,n,lu,toBuy,status,pc:n?Math.round(lu/n*100):0}
 }
 function serList(){return Object.entries(S).map(([id,s])=>serInfo(id,s))}
 const SORDER=["📖 En cours","📚 À lire","🛒 À acheter","⭐ À jour","✔ Terminée"];
@@ -632,7 +639,7 @@ function renderSeries(){
   if(q)l=l.filter(s=>norm(s.name+" "+s.author).includes(q));
   const groups={};l.forEach(s=>{(groups[s.status]=groups[s.status]||[]).push(s)});
   const keys=Object.keys(groups).sort((a,b)=>(SORDER.indexOf(a)+99)%99-(SORDER.indexOf(b)+99)%99);
-  $("#serOut").innerHTML=keys.map(k=>`<h3 class="sec">${esc(k)} <small>${groups[k].length}</small></h3><div class="grid2">${groups[k].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<div class="ser" data-sid="${s.id}"><header><b>${esc(s.name)}</b><button class="btn sm ghost" data-editser="${s.id}">Modifier</button><span class="muted">${esc(s.author||"")}${s.genre?" · "+esc(s.genre):""}</span></header><div class="bar"><i style="width:${s.pc}%"></i></div><div class="tomes">${Array.from({length:Math.max(s.n,1)},(_,i)=>{const v=(s.tomes||[])[i]||"";return`<button class="tome ${i>=(+s.published||s.n)?"na":""}" data-s="${esc(v)}" data-tome="${s.id}:${i}" title="Tome ${i+1} : ${esc(v||(i>=(+s.published||s.n)?"pas encore paru":"à acheter"))}">T${i+1}</button>`}).join("")}</div><div class="tags"><span class="tag">${s.lu}/${s.n} lus</span>${s.toBuy?`<span class="tag a">${s.toBuy} à acheter${s.price?" · "+esc(euro(s.toBuy*s.price)):""}</span>`:""}${s.next?`<span class="tag b">T${(+s.published||s.n)+1} le ${fdate(s.next)}</span>`:""}${s.pub==="Terminée"?'<span class="tag s">Série terminée</span>':""}</div></div>`).join("")}</div>`).join("")||`<div class="card empty">${loaded.s?"Aucune série.":"Chargement…"}</div>`;
+  $("#serOut").innerHTML=keys.map(k=>`<h3 class="sec">${esc(k)} <small>${groups[k].length}</small></h3><div class="grid2">${groups[k].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<div class="ser" data-sid="${s.id}"><header><b>${esc(s.name)}</b><button class="btn sm ghost" data-editser="${s.id}">Modifier</button><span class="muted">${esc(s.author||"")}${s.genre?" · "+esc(s.genre):""}</span></header><div class="bar"><i style="width:${s.pc}%"></i></div><div class="tomes">${(()=>{const X=b=>`<button class="tome" data-open="${b.id}" data-s="${esc(XST[b.list]||"")}" title="${esc(b.title)} : ${esc(XST[b.list]||(b.release&&b.release>today()?"pas encore paru":"à acheter"))}">T${esc(String(partN(b)).replace(".",","))}</button>`,mx=Math.max(s.n,1);return s.ext.filter(b=>partN(b)<1).map(X).join("")+Array.from({length:mx},(_,i)=>{const v=(s.tomes||[])[i]||"",aft=s.ext.filter(b=>partN(b)>i+1&&(partN(b)<i+2||i===mx-1)).map(X).join("");return`<button class="tome ${i>=(+s.published||s.n)?"na":""}" data-s="${esc(v)}" data-tome="${s.id}:${i}" title="Tome ${i+1} : ${esc(v||(i>=(+s.published||s.n)?"pas encore paru":"à acheter"))}">T${i+1}</button>`+aft}).join("")})()}</div><div class="tags"><span class="tag">${s.lu}/${s.n} lus</span>${s.toBuy?`<span class="tag a">${s.toBuy} à acheter${s.price?" · "+esc(euro(s.toBuy*s.price)):""}</span>`:""}${s.next?`<span class="tag b">T${(+s.published||s.n)+1} le ${fdate(s.next)}</span>`:""}${s.pub==="Terminée"?'<span class="tag s">Série terminée</span>':""}</div></div>`).join("")}</div>`).join("")||`<div class="card empty">${loaded.s?"Aucune série.":"Chargement…"}</div>`;
 }
 function hbars(el,arr,max){max=max||Math.max(1,...arr.map(x=>x[1]));el.innerHTML=arr.map(([l,v])=>`<div class="hb"><span title="${esc(l)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l)}</span><div class="bar"><i style="width:${v/max*100}%"></i></div><span>${v}</span></div>`).join("")||'<div class="muted">Pas encore de données.</div>'}
 function renderStats(){
@@ -667,7 +674,7 @@ function finishBook(id){modal(`<h3>Tu as fini « ${esc(B[id].title)} » ?</h3><d
   let r=0;$("#finR").onclick=e=>{const b=e.target.closest("[data-r]");if(!b)return;r=+b.dataset.r;$("#finR").querySelectorAll("button").forEach(x=>x.classList.toggle("on",+x.dataset.r<=r))};
   $("#finOk").onclick=()=>{save(id,{list:"read",end:$("#finD").value||today(),...(r?{rating:r}:{})});closeModal();toast("Bravo ! Encore un de lu 🎉");linkSeries(id)};
   $("#finDnf").onclick=()=>{save(id,{list:"dnf",end:$("#finD").value||today()});closeModal()}}
-function linkSeries(id){const b=B[id];if(!b.series||!b.part)return;const s=Object.entries(S).find(([,x])=>norm(x.name)===norm(b.series));if(!s)return;const i=parseInt(b.part)-1;if(i<0)return;const t=[...(s[1].tomes||[])];while(t.length<=i)t.push("");if(t[i]!=="✅ Lu"){t[i]="✅ Lu";saveSer(s[0],{tomes:t})}}
+function linkSeries(id){const b=B[id];if(!b.series||!b.part)return;const s=Object.entries(S).find(([,x])=>norm(x.name)===norm(b.series));if(!s||isExtra(b))return;const i=parseInt(b.part)-1;if(i<0)return;const t=[...(s[1].tomes||[])];while(t.length<=i)t.push("");if(t[i]!=="✅ Lu"){t[i]="✅ Lu";saveSer(s[0],{tomes:t})}}
 
 /* ---------- book panel ---------- */
 let openId=null;
@@ -720,7 +727,7 @@ function modal(html,after){$("#mbox").innerHTML=html;$("#modal").classList.add("
 function closeModal(){$("#modal").classList.remove("on")}
 $("#modal").onclick=e=>{if(e.target.id==="modal")closeModal()};
 function addBook(pre={}){
-  modal(`<h3>Ajouter un livre</h3><form id="addF" style="display:grid;gap:12px"><div class="f"><label for="a-t">Titre</label><input id="a-t" required value="${esc(pre.title||"")}"></div><div class="f"><label for="a-a">Autrice</label><input id="a-a" list="authorList" value="${esc(pre.author||"")}"></div><div class="two"><div class="f"><label for="a-g">Genre</label><input id="a-g" list="genreList" value="${esc(pre.genre||"")}"></div><div class="f"><label for="a-f">Format</label><select id="a-f">${Object.entries(FORMATS).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div></div><div class="three"><div class="f" style="grid-column:span 2"><label for="a-s">Série</label><input id="a-s" list="serList"></div><div class="f"><label for="a-p">Tome</label><input id="a-p" inputmode="numeric"></div></div><div><div class="lbl" style="margin-bottom:6px">Ajouter dans</div><div class="seg" id="a-l">${[["tbr","Pile à lire"],["wish","Wishlist"],["reading","En cours"],["read","Déjà lu"]].map(([k,l],i)=>`<button type="button" data-l="${k}" aria-pressed="${(pre.list||"tbr")===k}">${l}</button>`).join("")}</div></div><button class="btn" type="submit">Ajouter</button><button class="btn ghost" type="button" data-close>Annuler</button></form>`);
+  modal(`<h3>Ajouter un livre</h3><form id="addF" style="display:grid;gap:12px"><div class="f"><label for="a-t">Titre</label><input id="a-t" required value="${esc(pre.title||"")}"></div><div class="f"><label for="a-a">Autrice</label><input id="a-a" list="authorList" value="${esc(pre.author||"")}"></div><div class="two"><div class="f"><label for="a-g">Genre</label><input id="a-g" list="genreList" value="${esc(pre.genre||"")}"></div><div class="f"><label for="a-f">Format</label><select id="a-f">${Object.entries(FORMATS).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div></div><div class="three"><div class="f" style="grid-column:span 2"><label for="a-s">Série</label><input id="a-s" list="serList"></div><div class="f"><label for="a-p">Tome</label><input id="a-p" inputmode="decimal"></div></div><div><div class="lbl" style="margin-bottom:6px">Ajouter dans</div><div class="seg" id="a-l">${[["tbr","Pile à lire"],["wish","Wishlist"],["reading","En cours"],["read","Déjà lu"]].map(([k,l],i)=>`<button type="button" data-l="${k}" aria-pressed="${(pre.list||"tbr")===k}">${l}</button>`).join("")}</div></div><button class="btn" type="submit">Ajouter</button><button class="btn ghost" type="button" data-close>Annuler</button></form>`);
   let l=pre.list||"tbr";$("#a-l").onclick=e=>{const x=e.target.closest("[data-l]");if(!x)return;l=x.dataset.l;$("#a-l").querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",y===x))};
   $("#addF").onsubmit=async e=>{e.preventDefault();const t=$("#a-t").value.trim();if(!t)return;if(books().some(b=>norm(b.title)===norm(t))){toast("Ce livre est déjà dans ta bibliothèque.")}const d={title:t,list:l,format:$("#a-f").value};[["author","#a-a"],["genre","#a-g"],["series","#a-s"],["part","#a-p"]].forEach(([k,s])=>{const v=$(s).value.trim();if(v)d[k]=v});if(l==="reading")d.start=today();if(l==="read")d.end=today();closeModal();const id=await create(d);if(id){toast("Ajouté ✓");openBook(id)}};
 }
