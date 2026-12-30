@@ -318,6 +318,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .toggles{display:flex;gap:8px;flex-wrap:wrap}
 .tg{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;min-height:42px}
 .tg[aria-pressed=true]{background:var(--bord2);border-color:var(--bord2);color:#fff}
+.emb{border:0;background:none;padding:0;min-width:44px;min-height:44px;margin:-8px 0;display:inline-grid;place-items:center start}
+.emb i{width:24px;height:24px;border:2px solid var(--mute);border-radius:7px;background:var(--card);display:grid;place-items:center}
+.emb span{display:none}@media(max-width:600px){.emb{display:inline-flex;align-items:center;gap:9px;font-size:14px;margin:0}.emb span{display:inline}}
+.emb[aria-checked=true] i{background:var(--bord2);border-color:var(--bord2)}.emb[aria-checked=true] i::after{content:"✓";color:#fff;font:700 15px/1 system-ui}
 .covbtn{position:relative;border:0;padding:0;background:none}
 .covbtn .cov,.covbtn .spine{--w:96px}
 .covbtn em{position:absolute;bottom:4px;left:4px;right:4px;font-size:11px;background:rgba(0,0,0,.55);border-radius:6px;padding:2px;font-style:normal}
@@ -403,6 +407,8 @@ const serBooks=n=>{if(!SX){SX={};books().forEach(b=>{if(b.series){const k=norm(b
 const deja=b=>!!(b.relu||(b.avant&&b.avant.length));
 const lus=()=>[...byList("read"),...books().flatMap(b=>(b.avant||[]).filter(a=>a.end||a.start).map(a=>({...b,list:"read",start:a.start,end:a.end,rating:a.rating||b.rating,relu:false,old:true})))];
 const free=b=>b.edition==="Ebook offert";
+/* embossage : case "à embosser" sur les livres papier lus */
+const embB=b=>b.list==="read"&&!b.old&&!free(b)&&(b.format||"papier")==="papier";
 const yearOf=b=>(b.end||b.start||"").slice(0,4);
 
 /* ---------- navigation ---------- */
@@ -464,15 +470,15 @@ function renderTbr(){
   (groups.length?groups.map(g=>`<h3 class="sec">${g.l} <small>${g.items.length} livre${g.items.length>1?"s":""}</small></h3>`+(st.tbrMode==="shelf"?`<div class="shelf">${g.items.map(b=>`<button class="book" data-open="${b.id}"><div class="w">${cover(b)}${aSoon(b)?`<span class="badge">${fdate(b.audioDate).replace(/ \d{4}$/,"")}</span>`:""}</div><b>${esc(b.title)}</b><span>${esc(b.author||"")}</span>${b.audioDate?`<span class="aud">🎧 ${aLbl(b).replace("audio ","")}</span>`:""}</button>`).join("")}</div>`:`<div class="list">${g.items.map(b=>`<div class="row" data-open="${b.id}">${cover(b,40)}<div><div class="t">${esc(b.title)}${deja(b)?" 🔁":""}</div><div class="s">${esc(b.author||"")}${b.genre?" · "+esc(b.genre):""}${b.series?" · "+esc(b.series)+(b.part?" T"+esc(b.part):""):""}${b.pages?" · "+esc(b.pages)+" p.":""}${b.audioDate?" · "+aLbl(b):""}</div></div><button class="btn sm" data-startb="${b.id}">Commencer</button></div>`).join("")}</div>`)).join(""):`<div class="card empty">${loaded.b?"Aucun livre ne correspond.":"Chargement…"}</div>`);
 }
 function renderLus(){
-  const read=[...lus(),...byList("dnf")],re=read.filter(b=>b.relu).length;
+  const read=[...lus(),...byList("dnf")],re=read.filter(b=>b.relu).length,em=read.filter(b=>b.aEmb&&embB(b));
   const ys=[...new Set(read.map(yearOf).filter(Boolean))].sort().reverse();
-  if(loaded.b&&!ys.includes(String(st.year))&&st.year!=="all"&&st.year!=="nd"&&!(st.year==="re"&&re))st.year=ys[0]||"all";
-  $("#years").innerHTML=[...ys.map(y=>[y,y]),["nd","Sans date"],...(re?[["re","🔁 Relectures"]]:[]),["all","Tout"]].map(([v,l])=>`<button class="chip" data-y="${v}" aria-pressed="${String(st.year)===v}">${l} <small class="muted">${v==="all"?read.length:v==="re"?re:read.filter(b=>v==="nd"?!yearOf(b):yearOf(b)===v).length}</small></button>`).join("");
+  if(loaded.b&&!ys.includes(String(st.year))&&st.year!=="all"&&st.year!=="nd"&&st.year!=="emb"&&!(st.year==="re"&&re))st.year=ys[0]||"all";
+  $("#years").innerHTML=[...ys.map(y=>[y,y]),["nd","Sans date"],...(re?[["re","🔁 Relectures"]]:[]),["all","Tout"],["emb","💮 À embosser"]].map(([v,l])=>`<button class="chip" data-y="${v}" aria-pressed="${String(st.year)===v}">${l} <small class="muted">${v==="all"?read.length:v==="emb"?em.length:v==="re"?re:read.filter(b=>v==="nd"?!yearOf(b):yearOf(b)===v).length}</small></button>`).join("");
   const q=norm($("#qLus").value);
-  let l=read.filter(b=>st.year==="all"||(st.year==="re"?b.relu:st.year==="nd"?!yearOf(b):yearOf(b)===String(st.year)));
+  let l=st.year==="emb"?em:read.filter(b=>st.year==="all"||(st.year==="re"?b.relu:st.year==="nd"?!yearOf(b):yearOf(b)===String(st.year)));
   if(q)l=l.filter(b=>norm(b.title+" "+b.author).includes(q));
   l.sort((a,b)=>(b.end||b.start||"").localeCompare(a.end||a.start||""));
-  $("#lusTable").innerHTML=`<thead><tr><th></th><th>Titre</th><th>Autrice</th><th>Genre</th><th>Fini le</th><th>Note</th><th></th></tr></thead><tbody>${l.map(b=>`<tr class="click" data-open="${b.id}"><td style="width:52px">${cover(b,36)}</td><td><b>${esc(b.title)}</b>${b.series?`<div class="muted" style="font-size:12px">${esc(b.series)}${b.part?" · T"+esc(b.part):""}</div>`:""}</td><td>${esc(b.author||"")}</td><td>${esc(b.genre||"")}</td><td>${b.list==="dnf"?'<span class="tag b">Abandonné</span>':fdate(b.end)}</td><td>${stars(b.rating)}${b.spice?` <span title="spice">${"🌶️".repeat(b.spice)}</span>`:""}</td><td>${b.fav?"♥":""}${b.cried?" 😭":""}${b.relu?' <span title="Relecture">🔁</span>':""}</td></tr>`).join("")||`<tr><td colspan="7" class="empty">Aucun livre.</td></tr>`}</tbody>`;
+  $("#lusTable").innerHTML=`<thead><tr><th></th><th>Titre</th><th>Autrice</th><th>Genre</th><th>Fini le</th><th>Note</th><th></th><th>À embosser</th></tr></thead><tbody>${l.map(b=>`<tr class="click" data-open="${b.id}"><td style="width:52px">${cover(b,36)}</td><td><b>${esc(b.title)}</b>${b.series?`<div class="muted" style="font-size:12px">${esc(b.series)}${b.part?" · T"+esc(b.part):""}</div>`:""}</td><td>${esc(b.author||"")}</td><td>${esc(b.genre||"")}</td><td>${b.list==="dnf"?'<span class="tag b">Abandonné</span>':fdate(b.end)}</td><td>${stars(b.rating)}${b.spice?` <span title="spice">${"🌶️".repeat(b.spice)}</span>`:""}</td><td>${b.fav?"♥":""}${b.cried?" 😭":""}${b.relu?' <span title="Relecture">🔁</span>':""}</td><td>${embB(b)?`<button class="emb" role="checkbox" data-emb="${b.id}" aria-checked="${!!b.aEmb}" aria-label="À embosser : ${esc(b.title)}"><i></i><span>À embosser</span></button>`:""}</td></tr>`).join("")||`<tr><td colspan="8" class="empty">${st.year==="emb"&&!q?"Rien à embosser pour l'instant ✓":"Aucun livre."}</td></tr>`}</tbody>`;
 }
 function renderWish(){
   const q=norm($("#qWish").value);let l=byList("wish");
@@ -781,7 +787,7 @@ function openBook(id){
    <div><div class="lbl" style="margin-bottom:6px">Tropes</div><div class="tags">${(b.tropes||[]).map(t=>`<button class="tag trT" data-gt="${esc(t)}">${esc(t)}</button>`).join("")}<button class="tag s trT" id="pTr">${(b.tropes||[]).length?"Modifier":"+ Ajouter"}</button></div></div>
    ${b.list==="read"||b.list==="dnf"||b.list==="reading"?`<div class="two">${f("start","Commencé le","date")}${f("end","Fini le","date")}</div>`:""}
    ${b.list==="reading"?`<div class="two">${f("page","Page actuelle","number",'min="0"')}${f("pages","Nombre de pages","number",'min="0"')}</div>`:`<div class="two">${f("pages","Nombre de pages","number",'min="0"')}<div></div></div>`}
-   ${b.list==="read"||b.list==="dnf"?`<div><div class="lbl">Ma note</div><div class="pick" id="pR">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${(b.rating||0)>=n?"on":""}" aria-label="${n} étoile${n>1?"s":""}">★</button>`).join("")}</div></div><div><div class="lbl">Spice</div><div class="pick" id="pS">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${(b.spice||0)>=n?"on":""}" aria-label="spice ${n}">🌶️</button>`).join("")}</div></div><div class="toggles"><button class="tg" data-t="fav" aria-pressed="${!!b.fav}">♥ Coup de cœur</button><button class="tg" data-t="cried" aria-pressed="${!!b.cried}">😭 J'ai pleuré</button></div>`:""}
+   ${b.list==="read"||b.list==="dnf"?`<div><div class="lbl">Ma note</div><div class="pick" id="pR">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${(b.rating||0)>=n?"on":""}" aria-label="${n} étoile${n>1?"s":""}">★</button>`).join("")}</div></div><div><div class="lbl">Spice</div><div class="pick" id="pS">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${(b.spice||0)>=n?"on":""}" aria-label="spice ${n}">🌶️</button>`).join("")}</div></div><div class="toggles"><button class="tg" data-t="fav" aria-pressed="${!!b.fav}">♥ Coup de cœur</button><button class="tg" data-t="cried" aria-pressed="${!!b.cried}">😭 J'ai pleuré</button>${embB(b)?`<button class="tg" id="pEmb" aria-pressed="${!!b.aEmb}">💮 À embosser</button>`:""}</div>`:""}
    ${b.list!=="wish"?`<div class="toggles" style="align-items:center"><button class="tg" id="pRelu" aria-pressed="${!!b.relu}">🔁 Relecture</button>${b.list==="read"?`<button class="btn sm ghost" id="pRe">Le relire</button>`:""}</div>${b.relu?`<div class="f"><label for="pAv">Déjà lu avant</label>${(b.avant||[]).length?`<div class="tags">${b.avant.map((a,i)=>`<span class="tag">${a.end?"fini le "+fdate(a.end):a.start?"commencé le "+fdate(a.start):"sans date"}<button data-av="${i}" aria-label="Enlever cette lecture" style="border:0;background:none;padding:0 0 0 8px;min-height:28px">×</button></span>`).join("")}</div>`:""}<div style="display:flex;gap:8px;align-items:center"><input type="date" id="pAv" max="${today()}" aria-label="Date de fin d'une lecture précédente" style="flex:1"><button class="btn sm ghost" id="pAvA">Ajouter la date</button></div></div>`:""}`:""}
    <div class="two"><div class="f"><label for="f-genre">Genre</label><input id="f-genre" data-k="genre" list="genreList" value="${esc(b.genre||"")}"></div><div class="f"><label for="f-format">Format</label><select id="f-format" data-k="format">${Object.entries(FORMATS).map(([k,l])=>`<option value="${k}" ${b.format===k?"selected":""}>${l}</option>`).join("")}</select></div></div>
    <div class="three"><div class="f" style="grid-column:span 2"><label for="f-series">Série</label><input id="f-series" data-k="series" list="serList" value="${esc(b.series||"")}"></div>${f("part","Tome")}</div>
@@ -796,6 +802,7 @@ function openBook(id){
   $("#pX").onclick=closeDlg;
   $("#panel").querySelectorAll("[data-k]").forEach(el=>el.addEventListener("change",()=>{let v=el.value.trim();if(el.type==="number")v=v===""?null:+v;if(el.dataset.k==="title"&&!v){el.value=B[id].title;return}if(el.type==="url"&&v&&!/^https:\/\//.test(v)){toast("Le lien doit commencer par https://");return}const p={[el.dataset.k]:v===""||v==null?{__delete__:true}:v};if(el.dataset.k==="price"&&B[id].priceEst)p.priceEst={__delete__:true};save(id,p).then(()=>{if(el.dataset.k==="price")openBook(id)})}));
   $("#pList").onclick=e=>{const x=e.target.closest("[data-l]");if(!x)return;const l=x.dataset.l,p={list:l};if(B[id].list==="read"&&(l==="reading"||l==="tbr")){relire(id,l);return}if(l==="tbr"&&B[id].list==="wish"){buy(id,()=>openBook(id));return}if(l==="reading"&&!B[id].start)p.start=today();if((l==="read"||l==="dnf")&&!B[id].end)p.end=today();save(id,p).then(()=>openBook(id));if(l==="read")linkSeries(id)};
+  $("#pEmb")&&($("#pEmb").onclick=e=>{const on=!B[id].aEmb;save(id,{aEmb:on||DEL});e.currentTarget.setAttribute("aria-pressed",on)});
   $("#pDefi")&&($("#pDefi").onclick=e=>{const on=!B[id].defi27;if(setDefi(id,on))e.currentTarget.setAttribute("aria-pressed",on)});
   $("#pRelu")&&($("#pRelu").onclick=()=>{const off=()=>save(id,{relu:DEL,avant:DEL}).then(()=>openBook(id)),n=(B[id].avant||[]).filter(x=>x.end||x.start).length;if(!B[id].relu)save(id,{relu:true}).then(()=>openBook(id));else if(!n)off();else modal(`<h3>Enlever la relecture ?</h3><p class="muted" style="margin:0">${n>1?`Les ${n} dates`:"La date"} de lecture précédente${n>1?"s":""} sera${n>1?"ont":""} effacée${n>1?"s":""}.</p><div class="two"><button class="btn" id="roO">Enlever</button><button class="btn ghost" data-close>Annuler</button></div>`.replace("seraont","seront"),()=>{$("#roO").onclick=()=>{closeModal();off()}})});
   $("#pRe")&&($("#pRe").onclick=()=>relire(id,"reading"));
@@ -906,6 +913,7 @@ document.addEventListener("click",e=>{
   const t=e.target;let x;
   if(x=t.closest("[data-startb]")){e.stopPropagation();startBook(x.dataset.startb);return}
   if(x=t.closest("[data-fin]")){finishBook(x.dataset.fin);return}
+  if(x=t.closest("[data-emb]")){e.stopPropagation();const i=x.dataset.emb,on=!B[i].aEmb;save(i,{aEmb:on||DEL});toast(on?`« ${B[i].title} » est à embosser`:`« ${B[i].title} » est embossé 💮`);return}
   if(x=t.closest("[data-bought]")){e.stopPropagation();buy(x.dataset.bought);return}
   if(x=t.closest("[data-bilan]")){bilan(+x.dataset.bilan||0);return}
   if(x=t.closest("[data-tome]")){const[id,i]=x.dataset.tome.split(":");const tm=[...(S[id].tomes||[])];while(tm.length<=+i)tm.push("");tm[+i]=TSTATES[(TSTATES.indexOf(tm[+i])+1)%TSTATES.length];while(tm.length&&!tm[tm.length-1])tm.pop();saveSer(id,{tomes:tm});return}
